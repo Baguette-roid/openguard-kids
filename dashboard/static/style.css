@@ -1,0 +1,143 @@
+/* OpenGuard Kids — "vở ô li": giấy trắng, dòng kẻ xanh nhạt, mực tím, bút đỏ của cô, bút dạ quang vàng.
+   Font tự host (OFL) để không gọi dịch vụ bên thứ ba. */
+@font-face{font-family:"Be Vietnam Pro";src:url(fonts/BeVietnamPro-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url(fonts/BeVietnamPro-SemiBold.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:"Baloo 2";src:url(fonts/Baloo2.ttf);font-weight:400 800;font-display:swap}
+
+:root{
+  --paper:#FAFBFF; --sheet:#FFFFFF; --line:#D3DBF4; --ink:#2E2A7A; --ink-wash:#E7E5FA;
+  --text:#1D1B36; --muted:#55527A; --red:#C02E27; --red-wash:#FBE9E7; --green:#17754F; --marker:#FFE066;
+  --font:"Be Vietnam Pro",system-ui,sans-serif; --kid:"Baloo 2",var(--font);
+  --gap:1rem; --tap:2.75rem; --tabs-h:3.75rem;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--text);font:400 1rem/1.55 var(--font)}
+h1,h2,h3{line-height:1.2;margin:0 0 .5rem;color:var(--ink);font-weight:600}
+h1{font-size:1.6rem} h2{font-size:1.2rem} h3{font-size:1rem}
+p{margin:0 0 .75rem;max-width:68ch}
+a{color:var(--ink)}
+small,.muted{color:var(--muted);font-size:.875rem}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Khung trang */
+.top{background:var(--ink);color:#fff;padding:.5rem var(--gap);display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.brand{font:700 1.35rem/1 var(--kid);color:#fff;text-decoration:none;margin-right:auto}
+.who{display:flex;gap:.25rem}
+.who a{color:#fff;text-decoration:none;padding:.5rem .9rem;min-height:var(--tap);display:flex;align-items:center;border-radius:99px}
+.who a[aria-current]{background:#fff;color:var(--ink);font-weight:600}
+.tabs{position:fixed;inset:auto 0 0;z-index:2;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sheet);border-top:2px solid var(--ink)}
+.tabs a{min-height:var(--tabs-h);display:grid;place-items:center;text-align:center;font-size:.8rem;line-height:1.2;color:var(--muted);text-decoration:none;padding:.25rem}
+.tabs a[aria-current]{color:var(--ink);font-weight:600;box-shadow:inset 0 4px 0 var(--marker)}
+main{padding:var(--gap) var(--gap) calc(var(--tabs-h) + 2rem);max-width:64rem}
+section{margin:0 0 2rem;padding-top:1rem;border-top:2px solid var(--line)}
+main>section:first-of-type{border-top:0;padding-top:0}
+.notice{border:2px dashed var(--ink);background:var(--ink-wash);padding:.6rem .8rem;margin-bottom:1rem;font-size:.9rem}
+.notice.ok{border-style:solid;background:var(--marker)}
+
+@media (min-width:60rem){
+  body{display:grid;grid-template:auto 1fr/13rem 1fr}
+  .top{grid-column:1/-1}
+  .tabs{position:static;display:block;border:0;border-right:2px solid var(--line);padding:1rem 0;background:none}
+  .tabs a{min-height:var(--tap);place-items:center start;padding:.5rem 1rem;font-size:1rem}
+  .tabs a[aria-current]{box-shadow:inset 4px 0 0 var(--ink);background:var(--ink-wash)}
+  main{padding:1.5rem 2rem 3rem}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 2.5rem}
+}
+
+/* Nút và form */
+button,.btn{font:600 1rem var(--font);min-height:var(--tap);padding:.5rem 1.1rem;border:2px solid var(--ink);border-radius:.5rem;background:var(--ink);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.quiet,.btn.quiet{background:var(--sheet);color:var(--ink)}
+button.stop{background:var(--red);border-color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end}
+label{display:block;font-weight:600;margin-bottom:.25rem}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{font:inherit;width:100%;min-height:var(--tap);padding:.5rem .7rem;border:2px solid var(--ink);border-radius:.5rem;background:var(--sheet);color:var(--text)}
+input[type=number]{width:6.5rem}
+textarea{min-height:5.5rem;font-family:ui-monospace,Consolas,monospace;font-size:.95rem}
+.field{margin-bottom:1rem;max-width:26rem}
+.check{display:flex;gap:.6rem;align-items:center;min-height:var(--tap);font-weight:400}
+.check input{width:1.4rem;height:1.4rem;accent-color:var(--ink);flex:none}
+.savebar{position:sticky;bottom:calc(var(--tabs-h) + .5rem);background:var(--sheet);border:2px solid var(--ink);border-radius:.5rem;padding:.6rem;display:flex;gap:.75rem;align-items:center;justify-content:space-between}
+@media (min-width:60rem){.savebar{bottom:1rem}}
+
+/* Thước kẻ: phần tô vàng = đã dùng, mỗi vạch = 10 phút */
+.ruler{position:relative;height:3rem;background:var(--sheet);border:2px solid var(--ink);border-radius:.25rem;overflow:hidden}
+.ruler i{position:absolute;inset:0 auto 0 0;width:calc(var(--used)/var(--quota)*100%);max-width:100%;background:var(--marker)}
+.ruler.full i{background:var(--red-wash)}
+.ruler::after{content:"";position:absolute;inset:55% 0 0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--ticks) - 2px),var(--ink) 0 calc(100%/var(--ticks)))}
+.ruler-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.875rem}
+.big{font:700 2.6rem/1 var(--kid);color:var(--ink)}
+.big small{font:400 1rem var(--font)}
+
+/* Biểu đồ 7 ngày */
+.week{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;align-items:end;height:11rem;border-bottom:2px solid var(--ink)}
+.week li{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:.8rem}
+.week b{font-weight:600}
+.week i{width:100%;max-width:3rem;height:calc(var(--v)/120*75%);min-height:2px;background:var(--ink);border-radius:.2rem .2rem 0 0}
+.week .over i{background:var(--red)}
+.week .now i{background:repeating-linear-gradient(135deg,var(--ink) 0 6px,#5650B8 6px 12px)}
+.week-days{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;text-align:center;font-size:.8rem;color:var(--muted);margin:.25rem 0 0;padding:0;list-style:none}
+
+/* Bảng xếp hạng top 10 */
+.rank{list-style:none;margin:0;padding:0;counter-reset:r}
+.rank li{counter-increment:r;display:grid;grid-template-columns:1.6rem 1fr auto;gap:0 .5rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.rank li::before{content:counter(r);color:var(--muted)}
+.rank span{overflow-wrap:anywhere}
+.rank em{grid-column:2/-1;font-style:normal;font-size:.8rem;color:var(--muted)}
+.rank i{grid-column:2/-1;height:.35rem;width:calc(var(--v)/var(--max)*100%);background:var(--ink);border-radius:99px}
+
+/* Danh sách mục (yêu cầu, nhật ký, thiết bị) */
+.items{list-style:none;margin:0;padding:0}
+.items>li{padding:.9rem 0;border-bottom:1px solid var(--line)}
+.items dl{margin:.4rem 0 0;display:grid;grid-template-columns:auto 1fr;gap:.15rem .75rem;font-size:.9rem}
+.items dt{color:var(--muted)} .items dd{margin:0;overflow-wrap:anywhere}
+.tag{display:inline-block;padding:.1rem .55rem;border:2px solid currentColor;border-radius:99px;font-size:.8rem;font-weight:600}
+.tag.no{color:var(--red)} .tag.yes{color:var(--green)}
+.stat{display:flex;gap:2rem;flex-wrap:wrap;margin:0}
+.stat div{min-width:7rem} .stat dt{color:var(--muted);font-size:.875rem} .stat dd{margin:0;font:700 2rem/1.1 var(--kid);color:var(--ink)}
+.danger{border:2px solid var(--red);border-radius:.5rem;padding:1rem;background:var(--red-wash)}
+.danger h2{color:var(--red)}
+.code{font:700 2.4rem/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;color:var(--ink);background:var(--marker);padding:.6rem .8rem;display:inline-block;border-radius:.25rem;overflow-wrap:anywhere}
+
+/* Lịch tuần 7×48: một trang vở ô li, ô tô mực = được dùng máy */
+.sched{display:grid;grid-template-columns:3.2rem repeat(7,1fr);background:var(--sheet);border:2px solid var(--ink);max-width:34rem;user-select:none}
+.sched .d{position:sticky;top:0;z-index:1;background:var(--ink);color:#fff;text-align:center;font-size:.8rem;font-weight:600;padding:.35rem 0}
+.sched .t{font-size:.75rem;color:var(--muted);text-align:right;padding:.2rem .35rem 0 0;line-height:1;border-top:1px solid var(--line)}
+.sched input{appearance:none;display:block;width:100%;height:1.75rem;margin:0;border:0;border-left:1px solid var(--line);border-top:1px solid var(--line);border-radius:0;cursor:pointer;background:var(--sheet)}
+.sched input.h{border-top:2px solid #A9B6E6}
+.sched input:checked{background:var(--ink)}
+.sched input:focus-visible{outline-offset:-3px;outline-color:var(--marker)}
+.legend{display:flex;gap:1.25rem;font-size:.875rem;margin:.5rem 0}
+.legend i{display:inline-block;width:1rem;height:1rem;border:2px solid var(--ink);vertical-align:-.15rem;margin-right:.35rem}
+.legend .on{background:var(--ink)}
+
+/* Màn hình của trẻ: chữ to, câu ngắn, nền vở ô li */
+.kid{font-size:1.125rem;background:var(--paper) linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 2rem}
+.kid h1,.kid h2{font-family:var(--kid);font-weight:700}
+.kid h1{font-size:2.2rem} .kid h2{font-size:1.5rem}
+.kid section{background:var(--sheet);border:2px solid var(--ink);border-radius:1rem;padding:1.1rem;margin-bottom:1.25rem}
+.kid section:first-of-type{padding-top:1.1rem;border:2px solid var(--ink)}
+.kid .tabs a{font-size:.9rem}
+.kid .big small{display:block;margin-top:.35rem}
+.kid button,.kid .btn{font-size:1.1rem;min-height:3.25rem;border-radius:99px}
+.used{list-style:none;margin:0;padding:0}
+.used li{display:grid;grid-template-columns:2.5rem 1fr auto;gap:.75rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.used li:last-child{border:0}
+.used svg{width:2.5rem;height:2.5rem;color:var(--ink)}
+.used b{font:700 1.3rem var(--kid);color:var(--ink);white-space:nowrap}
+.yesno{display:grid;gap:1rem}
+.yesno ul{margin:.25rem 0 0;padding-left:1.2rem}
+.yesno li{margin-bottom:.35rem}
+.yesno .no h2{color:var(--red)} .yesno .yes h2{color:var(--green)}
+.help{border:2px solid var(--green);border-radius:1rem;padding:.9rem 1.1rem;background:var(--sheet)}
+.help a{font:700 1.6rem var(--kid);color:var(--green)}
+
+/* Đăng nhập và trang bị chặn: một cột hẹp ở giữa */
+.solo{display:block}
+.solo main{max-width:28rem;margin:0 auto;padding:2rem var(--gap)}
+.solo .brand{color:var(--ink);font-size:2rem;display:block;margin-bottom:1.5rem}
+.stopmark{width:4.5rem;height:4.5rem;color:var(--red)}
+
+@media (prefers-reduced-motion:no-preference){button,.btn,.tabs a,.who a{transition:background-color .15s,color .15s}}
+@media print{.tabs,.savebar,.notice{display:none}}

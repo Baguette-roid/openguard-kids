@@ -1,0 +1,64 @@
+{% extends "child/_base.html" %}
+{% block title %}Hôm nay của {{ child.name }} | OpenGuard Kids{% endblock %}
+{% block content %}
+<section>
+  <h1>Chào {{ child.name }}!</h1>
+  {% if left_min %}
+  <p class="big">{{ left_min }} phút <small>là thời gian em còn dùng máy hôm nay</small></p>
+  {% else %}
+  <p class="big">Hết giờ rồi <small>Mai em lại có {{ child.quota_min }} phút nhé.</small></p>
+  {% endif %}
+  {{ m.ruler(child.used_min, child.quota_min) }}
+  <form method="post" action="{{ m.save('/child', child) }}" style="margin-top:1rem">
+    <div class="field"><label for="why">Em cần thêm giờ để làm gì?</label>
+      <select id="why" name="note"><option>Làm nốt bài tập</option><option>Xem nốt video đang xem</option><option>Lý do khác, em sẽ nói với bố mẹ</option></select></div>
+    <button>Xin thêm giờ</button>
+  </form>
+</section>
+
+<section>
+  <h2>Hôm nay em đã dùng gì</h2>
+  <ul class="used">
+    {% for name, group, mins in demo.APPS_TODAY %}
+    <li>{{ m.icon(group) }}<span>{{ name }}<br><small>{{ demo.CATEGORY_NAMES[group] }}</small></span><b>{{ mins }} phút</b></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section>
+  <h2>Trang web em đã vào</h2>
+  <ul class="used">
+    {% for name, group, mins in demo.DOMAINS_TODAY %}
+    <li>{{ m.icon(group) }}<span>{{ name }}<br><small>{{ demo.CATEGORY_NAMES[group] }}</small></span><b>{{ mins }} phút</b></li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Ứng dụng chỉ ghi tên trang, không ghi em đã xem gì trong trang.</p>
+</section>
+
+<section>
+  <h2>Hôm nay có {{ demo.BLOCKS_TODAY|length }} lần bị chặn</h2>
+  <ul class="items">
+    {% for subject, reason, by, at in demo.BLOCKS_TODAY %}
+    <li>
+      <h3>{{ subject }} <small>lúc {{ at }}</small></h3>
+      <p>{{ reason }} Luật này do {{ by|lower }} đặt.</p>
+      <form method="post" action="{{ m.save('/child', child) }}"><button class="quiet" name="wrong" value="{{ subject }}">Em nghĩ bị chặn nhầm</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section>
+  <h2>Bố mẹ đã trả lời em</h2>
+  <ul class="items">
+    {% for r in demo.REQUESTS_PENDING if r.child == child.name %}
+    <li><h3>{{ r.kind }}{% if r.subject %} ({{ r.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p>Em đã gửi {{ r.at|lower }}. Bố mẹ sẽ trả lời em.</p></li>
+    {% endfor %}
+    {% for r in demo.REQUESTS_DONE if r.child == child.name %}
+    <li><h3>{{ r.kind }} <span class="tag {{ 'yes' if r.result == 'Đồng ý' else 'no' }}">{{ r.result }}</span></h3><p>“{{ r.reply }}”</p></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<p class="help">Em cần người lớn giúp ngay? Gọi <a href="tel:111">111</a>, tổng đài bảo vệ trẻ em, miễn phí. Máy không bao giờ chặn cuộc gọi này.</p>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block body_class %}kid{% endblock %}
+{% block shell %}
+<header class="top">
+  <a class="brand" href="/child?child={{ child.id }}">OpenGuard Kids</a>
+  <span>Màn hình của {{ child.name }}</span>
+</header>
+<nav class="tabs" aria-label="Mục chính">
+  {% for key, href, label in [("today", "/child", "Hôm nay"), ("privacy", "/child/privacy", "Ứng dụng ghi gì"),
+                              ("log", "/child/log", "Luật bố mẹ đổi")] %}
+  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}

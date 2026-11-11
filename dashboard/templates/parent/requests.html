@@ -1,0 +1,38 @@
+{% extends "parent/_base.html" %}
+{% block title %}Yêu cầu của con | OpenGuard Kids{% endblock %}
+{% block content %}
+<section>
+  <h1>Yêu cầu đang chờ</h1>
+  <p>Con luôn nhận được câu trả lời của bạn, kể cả khi bạn từ chối.</p>
+  <ul class="items">
+    {% for r in demo.REQUESTS_PENDING %}
+    <li>
+      <h3>{{ r.child }}: {{ r.kind }}{% if r.subject %} ({{ r.subject }}){% endif %}</h3>
+      <p>“{{ r.note }}” <small>{{ r.at }}</small></p>
+      <form method="post" action="{{ m.save('/parent/requests', child) }}">
+        <div class="field"><label for="reply-{{ r.id }}">Lời nhắn cho con (không bắt buộc)</label><input id="reply-{{ r.id }}" name="reply" type="text" maxlength="200"></div>
+        <div class="row">
+          <button name="decision" value="grant">{% if r.subject %}Mở trang này{% else %}Cho thêm 15 phút{% endif %}</button>
+          <button class="quiet" name="decision" value="deny">Từ chối</button>
+        </div>
+      </form>
+    </li>
+    {% else %}
+    <li>Không có yêu cầu nào đang chờ.</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section>
+  <h2>Đã trả lời</h2>
+  <ul class="items">
+    {% for r in demo.REQUESTS_DONE %}
+    <li>
+      <h3>{{ r.child }}: {{ r.kind }}{% if r.subject %} ({{ r.subject }}){% endif %}
+        <span class="tag {{ 'yes' if r.result == 'Đồng ý' else 'no' }}">{{ r.result }}</span></h3>
+      <p>Bạn đã nhắn: “{{ r.reply }}” <small>{{ r.at }}</small></p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

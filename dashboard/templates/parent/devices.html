@@ -1,0 +1,39 @@
+{% extends "parent/_base.html" %}
+{% block title %}Thiết bị | OpenGuard Kids{% endblock %}
+{% block content %}
+<section>
+  <h1>Thiết bị</h1>
+  <ul class="items">
+    {% for d in demo.DEVICES %}
+    <li>
+      <h3>{{ d.hostname }} <span class="tag {{ 'yes' if d.online else 'no' }}">{{ "Đang kết nối" if d.online else "Mất kết nối" }}</span></h3>
+      <dl>
+        <dt>Của</dt><dd>{{ d.child }}</dd>
+        <dt>Liên lạc lần cuối</dt><dd>{{ d.last_seen }}</dd>
+        <dt>Phiên bản luật</dt><dd>{{ d.policy_version }}{% if d.policy_version < demo.POLICY.version %} (cũ hơn bản mới nhất {{ demo.POLICY.version }}){% endif %}</dd>
+      </dl>
+      <form method="post" action="{{ m.save('/parent/devices', child) }}" style="margin-top:.6rem"><button class="quiet" name="revoke" value="{{ d.hostname }}">Gỡ thiết bị này</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section>
+  <h2>Ghép thêm máy cho {{ child.name }}</h2>
+  <p>Cài OpenGuard Kids trên máy của con rồi nhập mã này. Mã dùng được một lần.</p>
+  <p><span class="code" aria-label="Mã ghép đôi {{ demo.PAIRING.code }}">{{ demo.PAIRING.code[:4] }} {{ demo.PAIRING.code[4:] }}</span></p>
+  <p>Mã hết hạn sau <b id="ttl" data-sec="{{ demo.PAIRING.ttl_sec }}">10:00</b>.</p>
+  <p class="muted">Khi nhập mã trên máy của con, bạn xác nhận mình là cha mẹ hoặc người giám hộ và đồng ý cho ứng dụng ghi nhận tên ứng dụng, tên miền, thời lượng và thời điểm sử dụng. Ứng dụng luôn hiện biểu tượng trên máy của con và không có chế độ ẩn.</p>
+  <form method="post" action="{{ m.save('/parent/devices', child) }}"><button class="quiet">Tạo mã mới</button></form>
+</section>
+
+<section class="danger">
+  <h2>Xóa toàn bộ dữ liệu của {{ child.name }}</h2>
+  <p>Xóa mọi sự kiện, báo cáo và yêu cầu của {{ child.name }} trên máy chủ và trong bộ nhớ của máy con. Dữ liệu cũng tự xóa sau 90 ngày.</p>
+  <form method="post" action="{{ m.save('/parent/devices', child) }}">
+    <label class="check"><input type="checkbox" name="confirm" required> Tôi hiểu việc này không hoàn tác được</label>
+    <button class="stop">Xóa toàn bộ dữ liệu của con tôi</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

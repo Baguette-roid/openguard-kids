@@ -1,0 +1,22 @@
+{% extends "parent/_base.html" %}
+{% block title %}Nhật ký thay đổi luật | OpenGuard Kids{% endblock %}
+{% block content %}
+<section>
+  <h1>Nhật ký thay đổi luật</h1>
+  <p>Mọi thay đổi đều được ghi lại và không sửa được. {{ child.name }} cũng xem được nhật ký này, trừ địa chỉ IP.</p>
+  <ol class="items">
+    {% for at, who, ip, what, old, new, _ in demo.AUDIT %}
+    <li>
+      <h3>{{ what }}</h3>
+      <dl>
+        <dt>Ai</dt><dd>{{ who }}</dd>
+        <dt>Lúc</dt><dd>{{ at }}</dd>
+        <dt>Từ địa chỉ</dt><dd>{{ ip }}</dd>
+        {% if old %}<dt>Trước</dt><dd>{{ old }}</dd>{% endif %}
+        <dt>Sau</dt><dd>{{ new }}</dd>
+      </dl>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}
