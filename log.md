@@ -49,16 +49,16 @@ Ba làn chạy song song được sau Mốc 0. Điểm phụ thuộc chéo duy n
 
 ## Mốc 2 — Agent lõi (làn A, tuần 1–4)
 
-- [ ] **A1** `screentime.py`: đếm bằng đồng hồ đơn điệu, bỏ qua khi khóa máy hoặc idle > 5 phút, quota ngày thường/cuối tuần. Test: quota 3 phút khóa đúng hạn.
-- [ ] **A2** `schedule.py`: ma trận 7×48, ngoài khung thì khóa trong 5 giây.
-- [ ] **A3** Cảnh báo 10/5/1 phút + ân hạn 60 giây, sinh sự kiện `quota_warning`, `locked`.
-- [ ] **A4** `clock.py`: phát hiện chỉnh đồng hồ, đối chiếu `server_ts` mỗi heartbeat. Test: lùi 3 giờ thì quota không tăng và có sự kiện.
-- [ ] **A5** `appcontrol.py`: đối chiếu tên tiến trình + SHA-256 tệp thực thi (đổi tên `notepad.exe` → `game.exe` vẫn nhận ra), kết thúc tiến trình, mở cửa sổ lý do (NT4).
-- [ ] **A6** `cache.py`: SQLite trong ProgramData (ACL chỉ SYSTEM/Administrators ghi), lưu chính sách gần nhất + hàng đợi sự kiện.
-- [ ] **A7** `sync_client.py`: enroll, heartbeat 60 giây, kiểm chữ ký HMAC và từ chối chính sách bị sửa, đẩy lô sự kiện có `idem_key`, WebSocket nhận lệnh, cert pinning, chế độ offline.
-- [ ] **A8** `service.py`: Windows Service (pywin32), Service Recovery Options, script cài/gỡ. Gỡ hợp pháp bằng mật khẩu phụ huynh, có ghi sự kiện.
-- [ ] **A9** `tray/ui.py`: biểu tượng khay luôn hiện, thông báo khi khởi động, đồng hồ còn lại, "Xin thêm giờ", "Em nghĩ trang này bị chặn nhầm", màn hình "Ứng dụng này ghi nhận gì về em". Không hiện được biểu tượng thì agent tự dừng. Kênh tray ↔ service: HTTP 127.0.0.1 có token cục bộ.
-- [ ] **A10** (nên có) Ngân sách theo nhóm ứng dụng: hai bộ đếm độc lập.
+- [x] **A1** `screentime.py`: đếm bằng đồng hồ đơn điệu, bỏ qua khi khóa máy hoặc idle > 5 phút, quota ngày thường/cuối tuần. Test: quota 3 phút khóa đúng hạn.
+- [x] **A2** `schedule.py`: ma trận 7×48, ngoài khung thì khóa trong 5 giây.
+- [x] **A3** Cảnh báo 10/5/1 phút + ân hạn 60 giây, sinh sự kiện `quota_warning`, `locked`.
+- [x] **A4** `clock.py`: phát hiện chỉnh đồng hồ, đối chiếu `server_ts` mỗi heartbeat. Test: lùi 3 giờ thì quota không tăng và có sự kiện.
+- [x] **A5** `appcontrol.py`: đối chiếu tên tiến trình + SHA-256 tệp thực thi (đổi tên `notepad.exe` → `game.exe` vẫn nhận ra), kết thúc tiến trình, mở cửa sổ lý do (NT4).
+- [x] **A6** `cache.py`: SQLite trong ProgramData (ACL chỉ SYSTEM/Administrators ghi), lưu chính sách gần nhất + hàng đợi sự kiện.
+- [x] **A7** `sync_client.py`: enroll, heartbeat 60 giây, kiểm chữ ký HMAC và từ chối chính sách bị sửa, đẩy lô sự kiện có `idem_key`, WebSocket nhận lệnh, cert pinning, chế độ offline.
+- [x] **A8** `service.py`: Windows Service (pywin32), Service Recovery Options, script cài/gỡ. Gỡ hợp pháp bằng mật khẩu phụ huynh, có ghi sự kiện.
+- [x] **A9** `tray/ui.py`: biểu tượng khay luôn hiện, thông báo khi khởi động, đồng hồ còn lại, "Xin thêm giờ", "Em nghĩ trang này bị chặn nhầm", màn hình "Ứng dụng này ghi nhận gì về em". Không hiện được biểu tượng thì agent tự dừng. Kênh tray ↔ service: HTTP 127.0.0.1 có token cục bộ.
+- [x] **A10** (nên có) Ngân sách theo nhóm ứng dụng: hai bộ đếm độc lập.
 
 ## Mốc 3 — DNS & mạng (làn N, tuần 1–5)
 
@@ -107,3 +107,4 @@ Trước khi code: đọc `.claude/skills/frontend-design/SKILL.md`, tra `ui-ux-
 | 2026-11-11 | Thiết lập | Tạo `CLAUDE.md` (có luật ponytail), `log.md`. Cài skill vào `.claude/skills/`: ponytail @96608e0 (+review, audit, debt), frontend-design (anthropics/skills @2c5958e), ui-ux-pro-max @6ae86f6, web-design-guidelines (vercel-labs/agent-skills @1a2c79d). Chưa chạy thử `search.py` của ui-ux-pro-max. Chưa chạy được pytest (thiếu môi trường). |
 | 2026-11-11 | 0.2 | Tạo `.venv`, cài `requirements-dev.txt`. Kết quả gốc: 13 test xanh. |
 | 2026-11-11 | U1, khung U2–U6 | Giao diện Jinja2 + CSS thuần, chủ đề "vở ô li" (mực tím, thước kẻ, bút dạ quang), font Be Vietnam Pro + Baloo 2 tự host trong `dashboard/static/fonts/`. 10 trang: `/login`, `/parent` (+ `rules`, `requests`, `audit`, `devices`), `/child` (+ `privacy`, `log`), `/blocked`. Dữ liệu mẫu, chưa nối API. Thêm `tests/test_pages.py`; tổng 26 test xanh. Đã soát bằng ảnh chụp ở 360px và 1280px. |
+| 2026-11-11 | A1–A10, D1/D2 | Hoàn thành toàn bộ Agent lõi (Làn A - Duy): clock chống lùi giờ, screentime đếm thực + cảnh báo 10/5/1m + ân hạn 60s, schedule 7x48 khóa <5s, appcontrol băm SHA-256 có cache chống đổi tên exe + giải thích NT4, cache SQLite ProgramData phân quyền ACL + hàng đợi sự kiện idem_key + wipe, sync_client heartbeat 60s + verify_policy HMAC + flush events + WebSocket khẩn cấp, service Windows/Standalone Two-Process + IPC 127.0.0.1 token, tray UI NT1/NT3/NT5 ("Xin thêm giờ", "Báo chặn nhầm", minh bạch dữ liệu). Thêm 15 ca kiểm thử trong `tests/test_agent_core.py`; tổng 41/41 test xanh. Soạn báo cáo kỹ thuật `docs/BAO_CAO_AGENT_LOI.md`. |

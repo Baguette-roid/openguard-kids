@@ -12,3 +12,8 @@ certs/
 .claude/
 CLAUDE.md
 
+# Agent runtime artifacts
+OpenGuardKids/
+.ogk_cache/
+
+
