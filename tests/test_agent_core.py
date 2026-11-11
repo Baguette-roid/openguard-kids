@@ -1,4 +1,4 @@
-"""Bộ kiểm thử toàn diện cho Agent lõi OpenGuard Kids (Duy - Làn A):
+"""Bộ kiểm thử toàn diện cho Agent lõi OpenGuard Kids (Sinh viên Phạm Viết Huy phụ trách):
 - Clock & phát hiện can thiệp đồng hồ
 - ScreenTimeCounter & cảnh báo, ân hạn 60s, cộng dồn nhóm, rollover
 - Schedule 48 slots x 7 ngày, seconds_until_next_allowed

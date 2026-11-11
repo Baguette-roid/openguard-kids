@@ -1,7 +1,7 @@
-# BÁO CÁO KỸ THUẬT VÀ TÍCH HỢP AGENT LÕI (OPEN GUARD KIDS - LÀN A - DUY)
+# BÁO CÁO KỸ THUẬT VÀ TÍCH HỢP AGENT LÕI (OPEN GUARD KIDS - PHẠM VIẾT HUY)
 
 **Dự án:** Quản lý máy tính trẻ em OpenGuard Kids  
-**Thành viên phụ trách Làn A:** Duy (Kỹ sư Phát triển Agent Lõi & Dịch vụ Nền tảng)  
+**Thành viên phụ trách:** Sinh viên Phạm Viết Huy  
 **Ngày hoàn thiện:** 2026-11-11  
 **Trạng thái kiểm thử:** 41/41 tests passed (100%)  
 
@@ -9,7 +9,7 @@
 
 ## I. TỔNG QUAN MỤC TIÊU VÀ PHẠM VI CÔNG VIỆC CỦA AGENT LÕI
 
-Theo bản đặc tả dự án và phân công tại [`docs/PHAN_CONG.md`](file:///Users/admin/Documents/openguard-kids/docs/PHAN_CONG.md), Làn A do kỹ sư Duy đảm nhiệm chịu trách nhiệm thiết kế, lập trình, kiểm thử và tích hợp toàn bộ **Agent lõi (OpenGuard Kids Core Agent)** chạy thường trực trên thiết bị Windows của trẻ.
+Theo bản đặc tả dự án và phân công tại [`docs/PHAN_CONG.md`](file:///Users/admin/Documents/openguard-kids/docs/PHAN_CONG.md), phần việc này do sinh viên Phạm Viết Huy đảm nhiệm, chịu trách nhiệm thiết kế, lập trình, kiểm thử và tích hợp toàn bộ **Agent lõi (OpenGuard Kids Core Agent)** chạy thường trực trên thiết bị Windows của trẻ.
 
 Phạm vi công việc bao gồm:
 1. **Kiến trúc Dịch vụ Nền tảng**: Hiện thực quy trình Two-Process phân tách đặc quyền: Windows Service chạy quyền `LocalSystem` và Tray UI chạy trong phiên người dùng tương tác (`User Session`), liên lạc qua kênh IPC an toàn trên Loopback có xác thực token ngẫu nhiên.
@@ -339,7 +339,7 @@ Agent được thiết kế sẵn sàng hoạt động độc lập trên mọi 
 
 ## VII. KẾT LUẬN
 
-Module **Agent Lõi (Làn A - Duy)** đã được hoàn thiện 100% các chức năng kỹ thuật từ A1 đến A10 theo đúng tiến độ và yêu cầu chất lượng cao nhất:
+Module **Agent Lõi (Phạm Viết Huy phụ trách)** đã được hoàn thiện 100% các chức năng kỹ thuật từ A1 đến A10 theo đúng tiến độ và yêu cầu chất lượng cao nhất:
 - Cơ chế Two-Process kết hợp IPC xác thực token bảo đảm an toàn hệ thống và trải nghiệm tương tác thân thiện.
 - Các tính năng bảo vệ thời gian, lịch tuần 7x48, băm SHA-256 chống lừa đảo đổi tên file, đồng hồ tin cậy, SQLite ProgramData bảo mật phân quyền ACL và giao tiếp WebSocket lệnh khẩn cấp đều vận hành hoàn hảo.
 - Toàn bộ 41 ca kiểm thử trong hệ thống (bao gồm 15 ca kiểm thử lõi) đều vượt qua thành công mỹ mãn.
