@@ -5,9 +5,10 @@
   <h1>Hôm nay {{ child.name }} đã dùng máy</h1>
   <p class="big">{{ child.used_min }} <small>trên {{ child.quota_min }} phút, còn {{ left_min }} phút</small></p>
   {{ m.ruler(child.used_min, child.quota_min) }}
-  <p class="muted">{% if child.locked %}Máy đang khóa vì đã hết giờ hôm nay.{% else %}Máy đang mở.{% endif %}
+  <p class="muted">{% if child.locked %}Máy đang khóa.{% else %}Máy đang mở.{% endif %}
     Lệnh dưới đây tới máy của con trong vòng 5 giây.</p>
-  <form class="row" method="post" action="{{ m.save('/parent', child) }}">
+  <form class="row" method="post" action="/commands/{{ child.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="stop" name="cmd" value="lock">Khóa máy ngay</button>
     <button class="quiet" name="cmd" value="unlock">Mở khóa</button>
     <button class="quiet" name="cmd" value="add_time">Thêm 15 phút</button>
@@ -17,34 +18,39 @@
 <section>
   <h2>7 ngày gần đây</h2>
   <ol class="week" aria-label="Số phút dùng máy mỗi ngày">
-    {% for label, used, quota in demo.WEEK %}
-    <li class="{% if used > quota %}over{% endif %}{% if loop.last %} now{% endif %}" style="--v:{{ used }}">
-      <b>{{ used }}<span class="sr"> phút, {{ label }}, hạn mức {{ quota }}</span></b><i></i>
+    {% for d in r.week %}
+    <li class="{% if d.used > d.quota %}over{% endif %}{% if loop.last %} now{% endif %}" style="--v:{{ d.used }}">
+      <b>{{ d.used }}<span class="sr"> phút, {{ d.label }}, hạn mức {{ d.quota }}</span></b><i></i>
     </li>
     {% endfor %}
   </ol>
-  <ol class="week-days" aria-hidden="true">{% for d in demo.WEEK %}<li>{{ d[0] }}</li>{% endfor %}</ol>
+  <ol class="week-days" aria-hidden="true">{% for d in r.week %}<li>{{ d.label }}</li>{% endfor %}</ol>
   <dl class="stat" style="margin-top:1rem">
-    <div><dt>Tổng tuần này</dt><dd>{{ demo.WEEK|sum(attribute=1) }} phút</dd></div>
-    <div><dt>Số lần bị chặn</dt><dd>{{ demo.BLOCKED_WEEK }}</dd></div>
-    <div><dt>Yêu cầu đang chờ</dt><dd><a href="/parent/requests?child={{ child.id }}">{{ demo.REQUESTS_PENDING|length }}</a></dd></div>
+    <div><dt>Tổng 7 ngày</dt><dd>{{ r.week|sum(attribute="used") }} phút</dd></div>
+    <div><dt>Số lần bị chặn</dt><dd>{{ r.blocked_week }}</dd></div>
+    <div><dt>Yêu cầu đang chờ</dt><dd><a href="/parent/requests?child={{ child.id }}">{{ pending|length }}</a></dd></div>
   </dl>
+  <p style="margin-top:.75rem"><a class="btn quiet" href="/reports/{{ child.id }}/week.csv">Tải báo cáo tuần (CSV)</a></p>
 </section>
 
 <div class="cols">
   <section>
-    <h2>10 ứng dụng dùng nhiều nhất tuần này</h2>
+    <h2>10 ứng dụng dùng nhiều nhất</h2>
     <ol class="rank">
-      {% for name, group, mins in demo.APPS_WEEK %}
-      <li style="--v:{{ mins }};--max:{{ demo.APPS_WEEK[0][2] }}"><span>{{ name }}</span><b>{{ mins }} phút</b><em>{{ demo.CATEGORY_NAMES[group] }}</em><i></i></li>
+      {% for a in r.apps_week %}
+      <li style="--v:{{ a.value }};--max:{{ r.apps_week[0].value or 1 }}"><span>{{ a.name }}</span><b>{{ a.value }} phút</b><i></i></li>
+      {% else %}
+      <li>Chưa có dữ liệu.</li>
       {% endfor %}
     </ol>
   </section>
   <section>
-    <h2>10 tên miền vào nhiều nhất tuần này</h2>
+    <h2>10 tên miền vào nhiều nhất</h2>
     <ol class="rank">
-      {% for name, group, mins in demo.DOMAINS_WEEK %}
-      <li style="--v:{{ mins }};--max:{{ demo.DOMAINS_WEEK[0][2] }}"><span>{{ name }}</span><b>{{ mins }} phút</b><em>{{ demo.CATEGORY_NAMES[group] }}</em><i></i></li>
+      {% for d in r.domains_week %}
+      <li style="--v:{{ d.value }};--max:{{ r.domains_week[0].value }}"><span>{{ d.name }}</span><b>{{ d.value }} lần</b><em>{{ L.CATEGORY_NAMES[d.group] }}</em><i></i></li>
+      {% else %}
+      <li>Chưa có dữ liệu.</li>
       {% endfor %}
     </ol>
     <p class="muted" style="margin-top:.75rem">Chỉ ghi tên miền, không ghi địa chỉ trang hay nội dung con xem.</p>

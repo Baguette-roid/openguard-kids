@@ -2,36 +2,57 @@
 {% block title %}Thiết bị | OpenGuard Kids{% endblock %}
 {% block content %}
 <section>
-  <h1>Thiết bị</h1>
+  <h1>Máy của {{ child.name }}</h1>
   <ul class="items">
-    {% for d in demo.DEVICES %}
+    {% for d in devices %}
     <li>
       <h3>{{ d.hostname }} <span class="tag {{ 'yes' if d.online else 'no' }}">{{ "Đang kết nối" if d.online else "Mất kết nối" }}</span></h3>
       <dl>
-        <dt>Của</dt><dd>{{ d.child }}</dd>
         <dt>Liên lạc lần cuối</dt><dd>{{ d.last_seen }}</dd>
-        <dt>Phiên bản luật</dt><dd>{{ d.policy_version }}{% if d.policy_version < demo.POLICY.version %} (cũ hơn bản mới nhất {{ demo.POLICY.version }}){% endif %}</dd>
+        <dt>Phiên bản luật</dt><dd>{{ d.policy_version }}{% if d.policy_version < d.latest %} (cũ hơn bản mới nhất {{ d.latest }}){% endif %}</dd>
       </dl>
-      <form method="post" action="{{ m.save('/parent/devices', child) }}" style="margin-top:.6rem"><button class="quiet" name="revoke" value="{{ d.hostname }}">Gỡ thiết bị này</button></form>
+      <form method="post" action="/devices/{{ d.id }}/revoke" style="margin-top:.6rem">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="quiet">Gỡ thiết bị này</button>
+      </form>
     </li>
+    {% else %}
+    <li>Chưa ghép máy nào.</li>
     {% endfor %}
   </ul>
 </section>
 
 <section>
   <h2>Ghép thêm máy cho {{ child.name }}</h2>
+  {% if pairing %}
   <p>Cài OpenGuard Kids trên máy của con rồi nhập mã này. Mã dùng được một lần.</p>
-  <p><span class="code" aria-label="Mã ghép đôi {{ demo.PAIRING.code }}">{{ demo.PAIRING.code[:4] }} {{ demo.PAIRING.code[4:] }}</span></p>
-  <p>Mã hết hạn sau <b id="ttl" data-sec="{{ demo.PAIRING.ttl_sec }}">10:00</b>.</p>
-  <p class="muted">Khi nhập mã trên máy của con, bạn xác nhận mình là cha mẹ hoặc người giám hộ và đồng ý cho ứng dụng ghi nhận tên ứng dụng, tên miền, thời lượng và thời điểm sử dụng. Ứng dụng luôn hiện biểu tượng trên máy của con và không có chế độ ẩn.</p>
-  <form method="post" action="{{ m.save('/parent/devices', child) }}"><button class="quiet">Tạo mã mới</button></form>
+  <p><span class="code" aria-label="Mã ghép đôi {{ pairing.code }}">{{ pairing.code[:4] }} {{ pairing.code[4:] }}</span></p>
+  <p>Mã hết hạn sau <b id="ttl" data-sec="{{ pairing.ttl_sec }}">10:00</b>.</p>
+  {% endif %}
+  <form method="post" action="/enroll/code">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="child_id" value="{{ child.id }}">
+    <label class="check"><input type="checkbox" name="consent" value="true" required> Tôi là cha mẹ hoặc người giám hộ của {{ child.name }} và đồng ý cho ứng dụng ghi nhận tên ứng dụng, tên miền, thời lượng và thời điểm sử dụng. Ứng dụng luôn hiện biểu tượng trên máy của con và không có chế độ ẩn.</label>
+    <button class="quiet">{{ "Tạo mã mới" if pairing else "Tạo mã ghép đôi" }}</button>
+  </form>
+</section>
+
+<section>
+  <h2>Thêm con</h2>
+  <form method="post" action="/children" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="cn">Tên gọi</label><input id="cn" name="name" type="text" maxlength="64" required></div>
+    <div class="field"><label for="cy">Năm sinh</label><input id="cy" name="birth_year" type="number" min="2005" max="2030" required></div>
+    <button class="quiet">Thêm</button>
+  </form>
 </section>
 
 <section class="danger">
   <h2>Xóa toàn bộ dữ liệu của {{ child.name }}</h2>
-  <p>Xóa mọi sự kiện, báo cáo và yêu cầu của {{ child.name }} trên máy chủ và trong bộ nhớ của máy con. Dữ liệu cũng tự xóa sau 90 ngày.</p>
-  <form method="post" action="{{ m.save('/parent/devices', child) }}">
-    <label class="check"><input type="checkbox" name="confirm" required> Tôi hiểu việc này không hoàn tác được</label>
+  <p>Xóa mọi sự kiện, báo cáo, yêu cầu và nhật ký của {{ child.name }} trên máy chủ và trong bộ nhớ của máy con. Dữ liệu cũng tự xóa sau 90 ngày.</p>
+  <form method="post" action="/children/{{ child.id }}/wipe">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="checkbox" name="confirm" value="true" required> Tôi hiểu việc này không hoàn tác được</label>
     <button class="stop">Xóa toàn bộ dữ liệu của con tôi</button>
   </form>
 </section>

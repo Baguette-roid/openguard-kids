@@ -28,6 +28,13 @@ def test_events_wrong_device(client, auth):
 
 def test_events_requires_auth(client):
     assert client.post("/events", json={"events": []}).status_code == 401
+    assert client.post("/events", json={"events": []}, headers={"Authorization": "Bearer dev-1"}).status_code == 401
+
+
+def test_events_reject_url_subject(client, auth):
+    for bad in ("https://example.com/a", "example.com/path", "C:\\Games\\game.exe"):
+        r = client.post("/events", json={"events": [ev("key-00010", subject=bad)]}, headers=auth)
+        assert r.status_code == 422, bad
 
 
 def test_heartbeat(client, auth):
@@ -42,3 +49,9 @@ def test_policy_signature():
     assert not verify_policy(sp, "wrong")
     sp.policy.quota_weekday_min = 999
     assert not verify_policy(sp, "k")
+
+
+def test_policy_rejects_bad_schedule():
+    import pytest
+    with pytest.raises(ValueError):
+        Policy(version=1, child_id="1", schedule=[[True] * 47] * 7)

@@ -7,8 +7,6 @@
 <div class="ruler-ends"><span>0</span><span>mỗi vạch là 10 phút</span><span>{{ quota }} phút</span></div>
 {% endmacro %}
 
-{% macro save(next, child) %}/preview-save?next={{ next|urlencode }}&amp;child={{ child.id }}{% endmacro %}
-
 {% macro icon(group) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if group == "education" %}<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/>

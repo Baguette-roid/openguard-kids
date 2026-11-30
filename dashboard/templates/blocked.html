@@ -7,10 +7,11 @@
 <h1>Trang này đang được tạm chặn</h1>
 <section>
   <p><b>{{ subject }}</b></p>
-  <p>{{ block[1] }}</p>
-  <p>Luật này do {{ block[2]|lower }} đặt. Mạng của em vẫn bình thường, không có gì bị hỏng.</p>
-  <form method="post" action="{{ m.save('/child', child) }}">
-    <button name="wrong" value="{{ subject }}">Em nghĩ trang này bị chặn nhầm</button>
+  <p>{{ reason }}</p>
+  <p>Luật này do {{ author|lower }} đặt. Mạng của em vẫn bình thường, không có gì bị hỏng.</p>
+  <form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock">
+    <button name="subject" value="{{ subject }}">Em nghĩ trang này bị chặn nhầm</button>
   </form>
   <p style="margin-top:1rem"><a class="btn quiet" href="/child?child={{ child.id }}">Xem hôm nay em đã dùng gì</a></p>
 </section>

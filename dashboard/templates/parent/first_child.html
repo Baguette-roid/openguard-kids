@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Thêm con | OpenGuard Kids{% endblock %}
+{% block body_class %}solo{% endblock %}
+{% block content %}
+<a class="brand" href="/parent">OpenGuard Kids</a>
+<h1>Bắt đầu: thêm hồ sơ của con</h1>
+<p>Mỗi con có luật, báo cáo và máy riêng. Bạn thêm được nhiều con.</p>
+<form method="post" action="/children">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="field"><label for="cn">Tên gọi</label><input id="cn" name="name" type="text" maxlength="64" required></div>
+  <div class="field"><label for="cy">Năm sinh</label><input id="cy" name="birth_year" type="number" min="2005" max="2030" required></div>
+  <button>Thêm</button>
+</form>
+{% endblock %}

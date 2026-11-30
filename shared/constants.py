@@ -11,5 +11,8 @@ SLOTS_PER_DAY = 48
 # NT6: không bao giờ chặn
 ALWAYS_ALLOW_DOMAINS = (
     "111.vn",
-    "edu.vn",
+    "tongdai111.vn",  # Tổng đài quốc gia bảo vệ trẻ em 111
+    "edu.vn",  # mọi cổng trường (vd hcm.edu.vn, hanoi.edu.vn); nhóm đã chốt giữ rộng 2026-11-25
+    "moet.gov.vn",  # Bộ Giáo dục và Đào tạo
+    "vnedu.vn",  # sổ liên lạc điện tử của trường
 )

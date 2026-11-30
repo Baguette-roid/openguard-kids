@@ -9,7 +9,8 @@
   <p class="big">Hết giờ rồi <small>Mai em lại có {{ child.quota_min }} phút nhé.</small></p>
   {% endif %}
   {{ m.ruler(child.used_min, child.quota_min) }}
-  <form method="post" action="{{ m.save('/child', child) }}" style="margin-top:1rem">
+  <form method="post" action="/child/requests" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="more_time">
     <div class="field"><label for="why">Em cần thêm giờ để làm gì?</label>
       <select id="why" name="note"><option>Làm nốt bài tập</option><option>Xem nốt video đang xem</option><option>Lý do khác, em sẽ nói với bố mẹ</option></select></div>
     <button>Xin thêm giờ</button>
@@ -19,8 +20,10 @@
 <section>
   <h2>Hôm nay em đã dùng gì</h2>
   <ul class="used">
-    {% for name, group, mins in demo.APPS_TODAY %}
-    <li>{{ m.icon(group) }}<span>{{ name }}<br><small>{{ demo.CATEGORY_NAMES[group] }}</small></span><b>{{ mins }} phút</b></li>
+    {% for a in r.apps_today %}
+    <li>{{ m.icon(a.group) }}<span>{{ a.name }}</span><b>{{ a.value }} phút</b></li>
+    {% else %}
+    <li>Hôm nay em chưa dùng ứng dụng nào.</li>
     {% endfor %}
   </ul>
 </section>
@@ -28,21 +31,23 @@
 <section>
   <h2>Trang web em đã vào</h2>
   <ul class="used">
-    {% for name, group, mins in demo.DOMAINS_TODAY %}
-    <li>{{ m.icon(group) }}<span>{{ name }}<br><small>{{ demo.CATEGORY_NAMES[group] }}</small></span><b>{{ mins }} phút</b></li>
+    {% for d in r.domains_today %}
+    <li>{{ m.icon(d.group) }}<span>{{ d.name }}<br><small>{{ L.CATEGORY_NAMES[d.group] }}</small></span><b>{{ d.value }} lần</b></li>
+    {% else %}
+    <li>Hôm nay em chưa vào trang web nào.</li>
     {% endfor %}
   </ul>
   <p class="muted">Ứng dụng chỉ ghi tên trang, không ghi em đã xem gì trong trang.</p>
 </section>
 
 <section>
-  <h2>Hôm nay có {{ demo.BLOCKS_TODAY|length }} lần bị chặn</h2>
+  <h2>Hôm nay có {{ r.blocks_today|length }} lần bị chặn</h2>
   <ul class="items">
-    {% for subject, reason, by, at in demo.BLOCKS_TODAY %}
+    {% for b in r.blocks_today %}
     <li>
-      <h3>{{ subject }} <small>lúc {{ at }}</small></h3>
-      <p>{{ reason }} Luật này do {{ by|lower }} đặt.</p>
-      <form method="post" action="{{ m.save('/child', child) }}"><button class="quiet" name="wrong" value="{{ subject }}">Em nghĩ bị chặn nhầm</button></form>
+      <h3>{{ b.subject }} <small>lúc {{ b.at }}</small></h3>
+      <p>{{ b.reason }} Luật này do {{ r.rule_author|lower }} đặt.</p>
+      <form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock"><button class="quiet" name="subject" value="{{ b.subject }}">Em nghĩ bị chặn nhầm</button></form>
     </li>
     {% endfor %}
   </ul>
@@ -51,11 +56,12 @@
 <section>
   <h2>Bố mẹ đã trả lời em</h2>
   <ul class="items">
-    {% for r in demo.REQUESTS_PENDING if r.child == child.name %}
-    <li><h3>{{ r.kind }}{% if r.subject %} ({{ r.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p>Em đã gửi {{ r.at|lower }}. Bố mẹ sẽ trả lời em.</p></li>
+    {% for q in pending %}
+    <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p>Em đã gửi lúc {{ q.at }}. Bố mẹ sẽ trả lời em.</p></li>
     {% endfor %}
-    {% for r in demo.REQUESTS_DONE if r.child == child.name %}
-    <li><h3>{{ r.kind }} <span class="tag {{ 'yes' if r.result == 'Đồng ý' else 'no' }}">{{ r.result }}</span></h3><p>“{{ r.reply }}”</p></li>
+    {% for q in done %}
+    <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag {{ 'yes' if q.status == 'granted' else 'no' }}">{{ q.result }}</span></h3>{% if q.reply %}<p>“{{ q.reply }}”</p>{% endif %}</li>
+    {% else %}{% if not pending %}<li>Em chưa gửi yêu cầu nào.</li>{% endif %}
     {% endfor %}
   </ul>
 </section>
