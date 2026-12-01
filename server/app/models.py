@@ -3,17 +3,20 @@ from datetime import datetime, timezone
 from sqlalchemy import ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .crypto import Encrypted
 from .db import Base
 
 
-def now():
-    return datetime.now(timezone.utc)
+def now() -> datetime:
+    # UTC không kèm múi giờ: SQLite trả về datetime "naive", so sánh phải cùng kiểu.
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Parent(Base):
     __tablename__ = "parents"
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True)
+    display_name: Mapped[str] = mapped_column(String(32), default="Bố/mẹ")  # NT4: trẻ thấy "luật do Mẹ đặt"
     pw_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16), default="parent")  # parent | admin
     failed_logins: Mapped[int] = mapped_column(default=0)
@@ -25,7 +28,7 @@ class Child(Base):
     __tablename__ = "children"
     id: Mapped[int] = mapped_column(primary_key=True)
     parent_id: Mapped[int] = mapped_column(ForeignKey("parents.id"), index=True)
-    name: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(Encrypted)
     birth_year: Mapped[int]
     parent: Mapped[Parent] = relationship(back_populates="children")
     devices: Mapped[list["Device"]] = relationship(back_populates="child")
@@ -37,10 +40,16 @@ class Device(Base):
     child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), index=True)
     fingerprint: Mapped[str] = mapped_column(String(128))
     hostname: Mapped[str] = mapped_column(String(128))
-    secret_hash: Mapped[str] = mapped_column(String(255))
-    policy_key: Mapped[str] = mapped_column(String(128))
+    secret_hash: Mapped[str] = mapped_column(String(64), index=True)  # SHA-256 của refresh token
+    access_hash: Mapped[str] = mapped_column(String(64), default="", index=True)  # SHA-256 của access token
+    access_expires_at: Mapped[datetime | None]
+    policy_key: Mapped[str] = mapped_column(Encrypted)
     revoked: Mapped[bool] = mapped_column(default=False)
     last_seen: Mapped[datetime | None]
+    locked: Mapped[bool] = mapped_column(default=False)
+    used_sec: Mapped[int] = mapped_column(default=0)  # theo heartbeat gần nhất
+    used_day: Mapped[str] = mapped_column(String(10), default="")  # ngày (giờ VN) của used_sec
+    policy_version: Mapped[int] = mapped_column(default=0)
     child: Mapped[Child] = relationship(back_populates="devices")
 
 
@@ -50,6 +59,18 @@ class PairingCode(Base):
     child_id: Mapped[int] = mapped_column(ForeignKey("children.id"))
     expires_at: Mapped[datetime]
     used: Mapped[bool] = mapped_column(default=False)
+
+
+class WebSession(Base):
+    """Phiên phía máy chủ. role: parent | admin | child-view | child-link (vé một lần để mở child-view)."""
+    __tablename__ = "web_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    role: Mapped[str] = mapped_column(String(16))
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("parents.id"))
+    child_id: Mapped[int | None] = mapped_column(ForeignKey("children.id"))
+    csrf: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime]
+    parent: Mapped[Parent | None] = relationship()
 
 
 class PolicyRow(Base):
@@ -81,8 +102,9 @@ class ChildRequest(Base):
     child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), index=True)
     kind: Mapped[str] = mapped_column(String(16))  # more_time | unblock
     subject: Mapped[str] = mapped_column(String(253), default="")
-    status: Mapped[str] = mapped_column(String(16), default="pending")
-    reply: Mapped[str] = mapped_column(String(255), default="")
+    note: Mapped[str] = mapped_column(Encrypted, default="")
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | granted | denied
+    reply: Mapped[str] = mapped_column(Encrypted, default="")
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -93,15 +115,16 @@ class CommandRow(Base):
     kind: Mapped[str] = mapped_column(String(16))
     minutes: Mapped[int] = mapped_column(default=0)
     delivered: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(primary_key=True)
     child_id: Mapped[int | None] = mapped_column(ForeignKey("children.id"), index=True)
-    actor: Mapped[str] = mapped_column(String(255))
-    ip: Mapped[str] = mapped_column(String(64))
-    action: Mapped[str] = mapped_column(String(64))
+    actor: Mapped[str] = mapped_column(String(255))  # "Mẹ · me@x.vn"; trẻ chỉ thấy phần trước dấu ·
+    ip: Mapped[str] = mapped_column(Encrypted)
+    action: Mapped[str] = mapped_column(String(64))  # nhãn dễ đọc, vd "Hạn mức ngày thường"
     old_value: Mapped[str] = mapped_column(Text, default="")
     new_value: Mapped[str] = mapped_column(Text, default="")
     ts: Mapped[datetime] = mapped_column(default=now)

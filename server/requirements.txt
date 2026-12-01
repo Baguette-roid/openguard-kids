@@ -7,3 +7,4 @@ cryptography
 jinja2
 python-multipart
 itsdangerous
+alembic

@@ -9,11 +9,8 @@
 <body class="{% block body_class %}{% endblock %}">
 {% block shell %}{% endblock %}
 <main id="main">
-  {% if saved %}
-  <p class="notice ok" role="status">Bản xem trước: thao tác vừa rồi chưa được lưu vì giao diện chưa nối máy chủ.</p>
-  {% else %}
-  <p class="notice">Bản xem trước với dữ liệu mẫu. Các nút lưu chưa nối máy chủ.</p>
-  {% endif %}
+  {% if saved %}<p class="notice ok" role="status">Đã lưu.</p>{% endif %}
+  {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
   {% block content %}{% endblock %}
 </main>
 {% block scripts %}{% endblock %}

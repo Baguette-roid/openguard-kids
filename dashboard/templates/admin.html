@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Quản trị | OpenGuard Kids{% endblock %}
+{% block body_class %}solo{% endblock %}
+{% block content %}
+<a class="brand" href="/admin">OpenGuard Kids</a>
+<h1>Tài khoản phụ huynh</h1>
+<p class="muted">Vai trò quản trị chỉ tạo tài khoản, không xem được dữ liệu của trẻ.</p>
+<ul class="items">
+  {% for p in parents %}<li>{{ p.email }} <small>({{ p.role }})</small></li>{% endfor %}
+</ul>
+<section>
+  <h2>Tạo tài khoản</h2>
+  <form method="post" action="/auth/parents">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="em">Email</label><input id="em" name="email" type="email" required></div>
+    <div class="field"><label for="dn">Tên con gọi (vd: Mẹ, Bố)</label><input id="dn" name="display_name" type="text" maxlength="32" value="Bố/mẹ"></div>
+    <div class="field"><label for="pw">Mật khẩu tạm</label><input id="pw" name="password" type="password" minlength="10" required autocomplete="new-password"></div>
+    <button>Tạo</button>
+  </form>
+</section>
+<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Đăng xuất</button></form>
+{% endblock %}

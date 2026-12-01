@@ -5,17 +5,19 @@
   <h1>Nhật ký thay đổi luật</h1>
   <p>Mọi thay đổi đều được ghi lại và không sửa được. {{ child.name }} cũng xem được nhật ký này, trừ địa chỉ IP.</p>
   <ol class="items">
-    {% for at, who, ip, what, old, new, _ in demo.AUDIT %}
+    {% for a in audit %}
     <li>
-      <h3>{{ what }}</h3>
+      <h3>{{ a.what }}</h3>
       <dl>
-        <dt>Ai</dt><dd>{{ who }}</dd>
-        <dt>Lúc</dt><dd>{{ at }}</dd>
-        <dt>Từ địa chỉ</dt><dd>{{ ip }}</dd>
-        {% if old %}<dt>Trước</dt><dd>{{ old }}</dd>{% endif %}
-        <dt>Sau</dt><dd>{{ new }}</dd>
+        <dt>Ai</dt><dd>{{ a.who }}</dd>
+        <dt>Lúc</dt><dd>{{ a.at }}</dd>
+        <dt>Từ địa chỉ</dt><dd>{{ a.ip }}</dd>
+        {% if a.old %}<dt>Trước</dt><dd>{{ a.old }}</dd>{% endif %}
+        {% if a.new %}<dt>Sau</dt><dd>{{ a.new }}</dd>{% endif %}
       </dl>
     </li>
+    {% else %}
+    <li>Chưa có thay đổi nào.</li>
     {% endfor %}
   </ol>
 </section>

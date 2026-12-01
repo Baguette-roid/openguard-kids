@@ -8,12 +8,13 @@
     <a href="?child={{ c.id }}" {% if c.id == child.id %}aria-current="true"{% endif %}>{{ c.name }}</a>
     {% endfor %}
   </nav>
+  <form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Đăng xuất</button></form>
 </header>
 <nav class="tabs" aria-label="Mục chính">
   {% for key, href, label in [("overview", "/parent", "Tổng quan"), ("rules", "/parent/rules", "Luật"),
                               ("requests", "/parent/requests", "Yêu cầu"), ("audit", "/parent/audit", "Nhật ký"),
                               ("devices", "/parent/devices", "Thiết bị")] %}
-  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}{% if key == "requests" and demo.REQUESTS_PENDING %} ({{ demo.REQUESTS_PENDING|length }}){% endif %}</a>
+  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}{% if key == "requests" and pending %} ({{ pending|length }}){% endif %}</a>
   {% endfor %}
 </nav>
 {% endblock %}

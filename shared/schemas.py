@@ -1,6 +1,17 @@
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from .constants import ACCESS_TOKEN_TTL_SEC, SLOTS_PER_DAY
+
+URL_CHARS = set("/:?#@\\")
+
+
+def not_url(v: str) -> str:
+    # NT2: subject chỉ là tên ứng dụng hoặc tên miền; ký tự của URL/đường dẫn tệp bị từ chối.
+    if URL_CHARS & set(v):
+        raise ValueError("subject phải là tên ứng dụng hoặc tên miền, không phải URL hay đường dẫn")
+    return v
 
 
 class EventType(str, Enum):
@@ -13,6 +24,8 @@ class EventType(str, Enum):
     locked = "locked"
     unlock_request = "unlock_request"
     override_granted = "override_granted"
+    clock_tamper = "clock_tamper"  # A4: đồng hồ máy bị chỉnh lệch so với monotonic/server
+    agent_status = "agent_status"  # subject: uninstall | tray_missing | offline_fail_open
 
 
 class Category(str, Enum):
@@ -39,6 +52,8 @@ class Event(BaseModel):
     duration_sec: int = 0
     policy_id: int
 
+    _subject = field_validator("subject")(not_url)
+
 
 class EventBatch(BaseModel):
     events: list[Event] = Field(max_length=500)
@@ -53,8 +68,8 @@ class AppRule(BaseModel):
 class Policy(BaseModel):
     version: int
     child_id: str
-    quota_weekday_min: int = 90
-    quota_weekend_min: int = 120
+    quota_weekday_min: int = Field(90, ge=0, le=1440)
+    quota_weekend_min: int = Field(120, ge=0, le=1440)
     schedule: list[list[bool]]  # 7 x 48, [thứ][khung 30 phút], thứ 0 = Thứ Hai
     group_budgets_min: dict[str, int] = {}
     app_rules: list[AppRule] = []
@@ -66,6 +81,13 @@ class Policy(BaseModel):
     offline_grace_days: int = 7
     rule_author: str = ""  # NT4: ai đặt luật
 
+    @field_validator("schedule")
+    @classmethod
+    def _7x48(cls, v):
+        if len(v) != 7 or any(len(day) != SLOTS_PER_DAY for day in v):
+            raise ValueError("schedule phải là ma trận 7 x 48")
+        return v
+
 
 class SignedPolicy(BaseModel):
     policy: Policy
@@ -76,6 +98,7 @@ class CommandKind(str, Enum):
     lock = "lock"
     unlock = "unlock"
     add_time = "add_time"
+    wipe = "wipe"  # xóa bộ đệm sự kiện trên agent ("Xóa toàn bộ dữ liệu của con tôi")
 
 
 class Command(BaseModel):
@@ -109,3 +132,30 @@ class TokenPair(BaseModel):
     access_token: str
     refresh_token: str
     policy_key: str  # khóa HMAC xác thực chính sách
+    expires_in: int = ACCESS_TOKEN_TTL_SEC  # giây sống của access_token
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class RequestKind(str, Enum):
+    more_time = "more_time"
+    unblock = "unblock"
+
+
+class ChildRequestIn(BaseModel):
+    kind: RequestKind
+    subject: str = Field("", max_length=253)  # tên miền/ứng dụng khi kind = unblock
+    note: str = Field("", max_length=200)
+
+    _subject = field_validator("subject")(not_url)
+
+
+class ChildRequestOut(BaseModel):
+    id: int
+    kind: RequestKind
+    subject: str
+    note: str
+    status: str  # pending | granted | denied
+    reply: str

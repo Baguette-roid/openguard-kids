@@ -1,0 +1,77 @@
+"""NT3: "Xin thêm giờ" và "Em nghĩ trang này bị chặn nhầm". Mọi yêu cầu được ghi nhận và có phản hồi."""
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from shared.schemas import ChildRequestIn, ChildRequestOut, CommandKind, RequestKind
+
+from ..db import get_db
+from ..deps import any_write, audit, current_device, owned_child, parent_write
+from ..labels import KIND_NAMES, STATUS_NAMES
+from ..models import Child, ChildRequest, WebSession
+from .commands import push, queue
+from .policy import latest_policy, save_policy
+
+router = APIRouter(tags=["requests"])
+MAX_PENDING = 10  # chống spam: trẻ bấm liên tục không làm ngập danh sách của phụ huynh
+
+
+def create(db: Session, child_id: int, req: ChildRequestIn) -> ChildRequest:
+    if db.query(ChildRequest).filter_by(child_id=child_id, status="pending").count() >= MAX_PENDING:
+        raise HTTPException(429, "Em đã gửi nhiều yêu cầu, hãy chờ bố mẹ trả lời nhé")
+    r = ChildRequest(child_id=child_id, kind=req.kind.value, subject=req.subject.strip().lower(),
+                     note=req.note.strip())
+    db.add(r)
+    db.commit()
+    return r
+
+
+def out(r: ChildRequest) -> ChildRequestOut:
+    return ChildRequestOut(id=r.id, kind=r.kind, subject=r.subject, note=r.note, status=r.status, reply=r.reply)
+
+
+@router.post("/requests", response_model=ChildRequestOut)
+def from_device(req: ChildRequestIn, device=Depends(current_device), db: Session = Depends(get_db)):
+    return out(create(db, device.child_id, req))
+
+
+@router.get("/requests", response_model=list[ChildRequestOut])
+def mine(device=Depends(current_device), db: Session = Depends(get_db)):
+    rows = (db.query(ChildRequest).filter_by(child_id=device.child_id)
+            .order_by(ChildRequest.id.desc()).limit(20).all())
+    return [out(r) for r in rows]
+
+
+@router.post("/child/requests")
+def from_web(child_id: int = Form(), kind: RequestKind = Form(), subject: str = Form(""), note: str = Form(""),
+             s: WebSession = Depends(any_write), db: Session = Depends(get_db)):
+    child = owned_child(db, s, child_id)
+    try:
+        create(db, child.id, ChildRequestIn(kind=kind, subject=subject, note=note))
+    except ValidationError as e:
+        raise HTTPException(400, "Yêu cầu không hợp lệ") from e
+    return RedirectResponse(f"/child?child={child.id}&saved=1", 303)
+
+
+@router.post("/requests/{rid}/decide")
+async def decide(rid: int, request: Request, decision: str = Form(), reply: str = Form(""),
+                 s: WebSession = Depends(parent_write), db: Session = Depends(get_db)):
+    r = (db.query(ChildRequest).join(Child)
+         .filter(ChildRequest.id == rid, Child.parent_id == s.parent_id, ChildRequest.status == "pending")
+         .one_or_none())
+    if not r or decision not in ("grant", "deny"):
+        raise HTTPException(404, "Không tìm thấy yêu cầu đang chờ")
+    child = db.get(Child, r.child_id)
+    r.status, r.reply = ("granted" if decision == "grant" else "denied"), reply.strip()[:200]
+    rows = []
+    if decision == "grant" and r.kind == "more_time":
+        rows = queue(db, child, CommandKind.add_time, 15)
+    elif decision == "grant" and r.kind == "unblock" and r.subject:
+        p = latest_policy(db, child)
+        save_policy(db, request, s, child, p.model_copy(update={
+            "allowed_domains": sorted({*p.allowed_domains, r.subject}),
+            "blocked_domains": [d for d in p.blocked_domains if d != r.subject]}))
+    audit(db, request, child.id, f"Trả lời: {KIND_NAMES[r.kind]}", r.subject, STATUS_NAMES[r.status], s=s)
+    await push(db, rows)  # commit luôn cả quyết định
+    return RedirectResponse(f"/parent/requests?child={child.id}&saved=1", 303)

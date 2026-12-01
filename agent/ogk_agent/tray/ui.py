@@ -1,287 +1,170 @@
-"""Giao diện khay hệ thống (Tray UI) chạy trong phiên đăng nhập của trẻ:
-- NT1: Biểu tượng khay luôn hiển thị trên thanh taskbar (nếu bị tắt hoặc mất kết nối -> cảnh báo).
-- Hiển thị thời gian còn lại: '⏱️ Còn lại: X phút'.
-- Chức năng tương tác tôn trọng trẻ:
-  + 'Xin thêm giờ...' (gửi lý do về dịch vụ để phụ huynh phê duyệt).
-  + 'Báo chặn nhầm...' (phản hồi khi web/app học tập bị chặn nhầm).
-  + 'Ứng dụng này ghi nhận gì về em...' (màn hình minh bạch dữ liệu thu thập).
-- Cửa sổ / thông báo giải thích NT4 khi chặn ứng dụng (tên app, ai đặt luật, lý do).
+"""Tray chạy trong phiên của trẻ: python -m ogk_agent tray (install.ps1 đặt chạy khi đăng nhập).
+
+- Biểu tượng khay luôn hiện, tooltip + dòng đầu menu là thời gian còn lại, thông báo khi khởi động.
+- "Xin thêm giờ", "Em nghĩ trang này bị chặn nhầm" -> localapi -> service -> POST /requests.
+- "Ứng dụng này ghi nhận gì về em" -> mở /auth/child-link trong trình duyệt.
+- Cửa sổ lý do khi app bị chặn hoặc khi khóa máy (lý do + ai đặt luật), rồi khóa phiên bằng LockWorkStation
+  (service ở session 0 không khóa được).
+- NT1: tạo biểu tượng lỗi hoặc biểu tượng không hiện (icon.visible False) -> gửi /stop tới service, service
+  ghi sự kiện `tray_missing` rồi tự dừng; tray thoát.
 """
-
-import json
-import logging
-import os
-from pathlib import Path
-import threading
-import time
-from typing import Any, Callable
+import ctypes
+import queue
+import sys
 import webbrowser
+from functools import partial
 
-import httpx
+from ogk_agent import localapi
+from ogk_agent.config import LOCAL_API_PORT, LOCAL_TOKEN_FILE
 
-from ogk_agent.config import DATA_DIR
+WARN_AT = (10, 5, 1)
+LOCK_DELAY_MS = 8000  # cho trẻ đọc lý do trước khi khóa
 
-logger = logging.getLogger(__name__)
+
+def fmt_remaining(sec: int | None) -> str:
+    if sec is None:
+        return "Chưa kết nối dịch vụ"
+    h, m = divmod(max(0, int(sec)) // 60, 60)
+    return f"Còn {h} giờ {m:02d} phút" if h else f"Còn {m} phút"
 
 
-def create_tray_icon_image(size: int = 64, color: str = "#2563EB"):
-    """Tạo biểu tượng hình ảnh khiên / đồng hồ thân thiện bằng Pillow."""
-    try:
-        from PIL import Image, ImageDraw
-
-        image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(image)
-        # Vẽ hình tròn nền
-        draw.ellipse([(4, 4), (size - 4, size - 4)], fill=color)
-        # Vẽ kim đồng hồ màu trắng
-        draw.line([(size // 2, size // 2), (size // 2, 14)], fill="white", width=4)
-        draw.line([(size // 2, size // 2), (size - 16, size // 2)], fill="white", width=4)
-        return image
-    except ImportError:
+def warn_due(prev: int | None, cur: int) -> int | None:
+    """Mốc cảnh báo (phút) vừa vượt qua giữa hai lần hỏi, hoặc None."""
+    if prev is None:
         return None
+    return next((m for m in WARN_AT if cur <= m * 60 < prev and cur > 0), None)
 
 
-class TrayUI:
-    """Điều khiển giao diện Tray UI trên thanh tác vụ của người dùng."""
+def idle_sec() -> float:
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+    lii = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+    ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii))
+    return (ctypes.windll.kernel32.GetTickCount() - lii.dwTime) / 1000
 
-    def __init__(
-        self,
-        port: int | None = None,
-        token: str | None = None,
-        core: Any = None,
-    ) -> None:
-        self.core = core
-        self.port: int | None = port
-        self.token: str | None = token
-        self.status: dict[str, Any] = {}
-        self.connection_lost: bool = False
-        self._running: bool = False
-        self._monitor_thread: threading.Thread | None = None
-        self._pystray_icon = None
 
-        if self.core is None and (self.port is None or self.token is None):
-            self._load_ipc_config()
+def fg_pid() -> int:
+    """pid của cửa sổ trước; service ở session 0 không tự đọc được (A5)."""
+    pid = ctypes.c_ulong(0)
+    ctypes.windll.user32.GetWindowThreadProcessId(ctypes.windll.user32.GetForegroundWindow(), ctypes.byref(pid))
+    return pid.value
 
-    def _load_ipc_config(self) -> None:
-        """Đọc cổng IPC và token từ file DATA_DIR/ipc.json."""
-        ipc_file = DATA_DIR / "ipc.json"
-        if ipc_file.exists():
-            try:
-                with open(ipc_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    self.port = data.get("port")
-                    self.token = data.get("token")
-            except Exception as e:
-                logger.debug(f"Không thể đọc ipc.json: {e}")
 
-    def _get_headers(self) -> dict[str, str]:
-        return {"X-OGK-Token": self.token or ""}
+def session_locked() -> bool:
+    """Màn hình khóa đang hiện thì không chuyển được sang desktop nhập liệu."""
+    u = ctypes.windll.user32
+    h = u.OpenInputDesktop(0, False, 0x0100)  # DESKTOP_SWITCHDESKTOP
+    if not h:
+        return True
+    ok = u.SwitchDesktop(h)
+    u.CloseDesktop(h)
+    return not ok
 
-    # ==================== IPC API CALLS ====================
 
-    def get_status(self) -> dict[str, Any]:
-        """Lấy trạng thái hiện tại từ Service qua IPC."""
-        if self.core is not None:
-            now_dt = self.core.clock.trusted_datetime()
-            quota_min = self.core.screentime.get_daily_quota(self.core.policy, now_dt)
-            rem_sec = self.core.screentime.remaining(quota_min)
-            return {
-                "used_sec": self.core.screentime.used_sec,
-                "remaining_sec": rem_sec,
-                "quota_min": quota_min,
-                "locked": self.core.is_locked,
-                "lock_reason": self.core.lock_reason,
-                "in_grace": self.core.screentime.in_grace,
-                "grace_remaining_sec": self.core.screentime.grace_remaining_sec,
-                "rule_author": self.core.policy.rule_author,
-                "policy_version": self.core.policy.version,
-            }
+def draw_icon():
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((2, 2, 62, 62), fill=(91, 58, 160), outline=(255, 255, 255), width=3)
+    d.line((32, 32, 32, 14), fill="white", width=5)
+    d.line((32, 32, 46, 38), fill="white", width=5)
+    return img
 
-        if not self.port:
-            self._load_ipc_config()
-        if not self.port:
-            self.connection_lost = True
-            return {}
 
-        url = f"http://127.0.0.1:{self.port}/status"
+def main() -> int:
+    import tkinter as tk
+    from tkinter import messagebox, simpledialog
+
+    import pystray
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        api = partial(localapi.call, token=LOCAL_TOKEN_FILE.read_text().strip(), port=LOCAL_API_PORT)
+    except OSError:
+        messagebox.showerror("OpenGuard Kids", "Dịch vụ OpenGuard Kids chưa chạy.")
+        return 1
+
+    actions: queue.SimpleQueue = queue.SimpleQueue()  # menu chạy ở luồng của pystray; tkinter chỉ ở luồng chính
+    st = {"remaining": None, "lock_pending": False}
+    item = pystray.MenuItem
+    icon = pystray.Icon("ogk", draw_icon(), "OpenGuard Kids", pystray.Menu(
+        item(lambda _i: fmt_remaining(st["remaining"]), None, enabled=False),
+        item("Xin thêm giờ", lambda: actions.put("more_time")),
+        item("Em nghĩ trang này bị chặn nhầm", lambda: actions.put("unblock")),
+        item("Ứng dụng này ghi nhận gì về em", lambda: actions.put("privacy"))))
+    try:
+        icon.run_detached()
+        icon.visible = True
+        shown = icon.visible
+    except Exception:
+        shown = False
+    if not shown:  # NT1
         try:
-            with httpx.Client(timeout=3.0) as client:
-                resp = client.get(url, headers=self._get_headers())
-                if resp.status_code == 200:
-                    self.connection_lost = False
-                    self.status = resp.json()
-                    return self.status
-        except Exception as e:
-            self.connection_lost = True
-            logger.debug(f"Mất kết nối IPC với Service: {e}")
-
-        return {}
-
-    def get_notifications(self) -> list[dict]:
-        """Lấy danh sách thông báo mới từ Service."""
-        if self.core is not None:
-            return self.core.get_and_clear_notifications()
-
-        if not self.port:
-            return []
-
-        url = f"http://127.0.0.1:{self.port}/notifications"
-        try:
-            with httpx.Client(timeout=3.0) as client:
-                resp = client.get(url, headers=self._get_headers())
-                if resp.status_code == 200:
-                    return resp.json().get("notifications", [])
+            api("/stop", {})
         except Exception:
-            pass
-        return []
+            pass  # service không chạy thì cũng không có gì để dừng
+        return 1
+    icon.notify("OpenGuard Kids đang bật. Bấm vào biểu tượng đồng hồ để xem còn bao nhiêu giờ.", "OpenGuard Kids")
 
-    def request_more_time(self, minutes: int = 15, reason: str = "") -> bool:
-        """Gửi yêu cầu xin thêm giờ về Service."""
-        payload = {
-            "type": "unlock_request",
-            "subject": "ask_time",
-            "minutes": minutes,
-            "reason": reason,
-        }
-        if self.core is not None:
-            self.core.enqueue_event(
-                event_type="unlock_request",
-                subject=f"ask_time:{reason}" if reason else "ask_time",
-                duration_sec=minutes * 60,
-            )
-            return True
+    def show_reason(title: str, text: str) -> None:
+        w = tk.Toplevel(root)
+        w.title(title)
+        w.attributes("-topmost", True)
+        tk.Label(w, text=text, font=("Segoe UI", 16), wraplength=520, justify="left", padx=24, pady=24).pack()
+        tk.Button(w, text="Em đã hiểu", font=("Segoe UI", 14), command=w.destroy).pack(pady=(0, 20))
+        w.after(LOCK_DELAY_MS + 2000, w.destroy)
 
-        if not self.port:
-            return False
+    def lock_now() -> None:
+        st["lock_pending"] = False
+        ctypes.windll.user32.LockWorkStation()
 
-        url = f"http://127.0.0.1:{self.port}/request"
+    def do(action: str) -> None:
         try:
-            with httpx.Client(timeout=3.0) as client:
-                resp = client.post(url, json=payload, headers=self._get_headers())
-                return resp.status_code == 200
+            if action == "more_time":
+                note = simpledialog.askstring("Xin thêm giờ", "Em cần thêm giờ để làm gì? (có thể bỏ trống)",
+                                              parent=root) or ""
+                api("/request", {"kind": "more_time", "note": note[:200]})
+                messagebox.showinfo("Đã gửi", "Đã gửi cho bố mẹ. Em chờ bố mẹ trả lời nhé.")
+            elif action == "unblock":
+                site = simpledialog.askstring("Em nghĩ trang này bị chặn nhầm",
+                                              "Tên trang bị chặn (ví dụ: vnexpress.net):", parent=root)
+                if site:
+                    api("/request", {"kind": "unblock", "subject": site.strip()})
+                    messagebox.showinfo("Đã gửi", "Đã gửi cho bố mẹ xem lại.")
+            elif action == "privacy":
+                webbrowser.open(api("/child-link")["url"])
         except Exception as e:
-            logger.warning(f"Lỗi gửi yêu cầu xin thêm giờ: {e}")
-            return False
+            messagebox.showerror("Chưa gửi được", f"Chưa gửi được, em thử lại sau nhé.\n({e})")
 
-    def report_mistaken_block(self, subject: str, reason: str = "") -> bool:
-        """Gửi báo cáo ứng dụng hoặc trang web bị chặn nhầm."""
-        payload = {
-            "type": "unlock_request",
-            "subject": f"wrong_block:{subject}",
-            "minutes": 0,
-            "reason": reason,
-        }
-        if self.core is not None:
-            self.core.enqueue_event(
-                event_type="unlock_request",
-                subject=f"wrong_block:{subject}:{reason}" if reason else f"wrong_block:{subject}",
-                duration_sec=0,
-            )
-            return True
-
-        if not self.port:
-            return False
-
-        url = f"http://127.0.0.1:{self.port}/request"
+    def poll() -> None:
         try:
-            with httpx.Client(timeout=3.0) as client:
-                resp = client.post(url, json=payload, headers=self._get_headers())
-                return resp.status_code == 200
-        except Exception as e:
-            logger.warning(f"Lỗi gửi báo cáo chặn nhầm: {e}")
-            return False
+            s = api("/tray", {"idle_sec": idle_sec(), "session_locked": session_locked(), "fg_pid": fg_pid()}, timeout=3)
+        except Exception:
+            s = None
+        if s:
+            rem = s["remaining_sec"]
+            if (m := warn_due(st["remaining"], rem)) and not s["fail_open"]:
+                icon.notify(f"Còn {m} phút nữa là hết giờ dùng máy hôm nay.", "OpenGuard Kids")
+            st["remaining"] = rem
+            for b in s["blocked"]:
+                show_reason("Ứng dụng bị chặn", b["reason"])
+            if s["lock"] and not st["lock_pending"] and not session_locked():
+                st["lock_pending"] = True
+                show_reason("Máy sắp khóa", s["reason"] or "Bố mẹ đã khóa máy.")
+                root.after(LOCK_DELAY_MS, lock_now)
+        else:
+            st["remaining"] = None
+        icon.title = ("OpenGuard Kids - " + fmt_remaining(st["remaining"]))[:127]
+        icon.update_menu()
+        while not actions.empty():
+            do(actions.get())
+        root.after(1000, poll)
 
-    def get_transparency_info(self) -> dict[str, Any]:
-        """Nội dung minh bạch dữ liệu: 'Ứng dụng này ghi nhận gì về em...'."""
-        return {
-            "title": "Ứng dụng này ghi nhận gì về em?",
-            "collected": [
-                "Thời lượng sử dụng máy tính theo từng khung giờ trong ngày.",
-                "Tên tiến trình ứng dụng đang mở (ví dụ: msedge.exe, word.exe).",
-                "Tên miền chính của trang web truy cập (ví dụ: youtube.com, wikipedia.org - không lưu chi tiết URL riêng tư).",
-            ],
-            "not_collected": [
-                "Không chụp ảnh màn hình của em.",
-                "Không ghi âm từ micro hoặc quay video webcam.",
-                "Không ghi nhận phím bấm (không theo dõi gõ phím / mật khẩu).",
-                "Không đọc nội dung tin nhắn hoặc tài liệu cá nhân.",
-            ],
-            "privacy_link": "/child/privacy",
-        }
+    root.after(0, poll)
+    root.mainloop()
+    return 0
 
-    def open_privacy_portal(self) -> None:
-        """Mở trang web giải thích minh bạch quyền riêng tư cho trẻ."""
-        try:
-            webbrowser.open("http://127.0.0.1:8000/child/privacy")
-        except Exception as e:
-            logger.error(f"Lỗi mở trang minh bạch: {e}")
 
-    # ==================== VÒNG LẶP THEO DÕI ====================
-
-    def _monitor_loop(self) -> None:
-        """Kiểm tra trạng thái định kỳ mỗi 2 giây để cập nhật giao diện và thông báo."""
-        while self._running:
-            try:
-                st = self.get_status()
-                # Kiểm tra thông báo mới
-                notes = self.get_notifications()
-                for note in notes:
-                    logger.info(f"[Thông báo hiển thị] {note['title']}: {note['message']}")
-                    if self._pystray_icon:
-                        try:
-                            self._pystray_icon.notify(note["message"], note["title"])
-                        except Exception:
-                            pass
-            except Exception as e:
-                logger.debug(f"Lỗi vòng lặp giám sát Tray: {e}")
-
-            time.sleep(2.0)
-
-    def start(self, run_pystray: bool = False) -> None:
-        """Khởi động Tray UI."""
-        self._running = True
-        self._monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
-        self._monitor_thread.start()
-
-        if run_pystray:
-            try:
-                import pystray
-
-                image = create_tray_icon_image()
-                if image is None:
-                    return
-
-                def on_ask_time(icon: Any, item: Any) -> None:
-                    self.request_more_time(15, "Em cần thêm thời gian làm bài tập")
-
-                def on_report_wrong(icon: Any, item: Any) -> None:
-                    self.report_mistaken_block("Trang học tập", "Bị chặn nhầm khi làm bài")
-
-                def on_privacy(icon: Any, item: Any) -> None:
-                    self.open_privacy_portal()
-
-                menu = pystray.Menu(
-                    pystray.MenuItem(
-                        lambda text: f"⏱️ Còn lại: {int(self.status.get('remaining_sec', 0) // 60)} phút",
-                        None,
-                        enabled=False,
-                    ),
-                    pystray.Menu.SEPARATOR,
-                    pystray.MenuItem("Xin thêm giờ...", on_ask_time),
-                    pystray.MenuItem("Báo chặn nhầm...", on_report_wrong),
-                    pystray.MenuItem("Ứng dụng này ghi nhận gì về em...", on_privacy),
-                )
-
-                self._pystray_icon = pystray.Icon("OpenGuardKids", image, "OpenGuard Kids", menu)
-                self._pystray_icon.run()
-            except ImportError:
-                logger.info("pystray không có sẵn trên hệ thống, chạy TrayUI ở chế độ headless.")
-
-    def stop(self) -> None:
-        """Dừng Tray UI."""
-        self._running = False
-        if self._pystray_icon:
-            try:
-                self._pystray_icon.stop()
-            except Exception:
-                pass
+if __name__ == "__main__":
+    sys.exit(main())
