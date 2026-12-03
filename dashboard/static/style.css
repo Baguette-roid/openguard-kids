@@ -74,7 +74,7 @@ textarea{min-height:5.5rem;font-family:ui-monospace,Consolas,monospace;font-size
 .week{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;align-items:end;height:11rem;border-bottom:2px solid var(--ink)}
 .week li{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:.8rem}
 .week b{font-weight:600}
-.week i{width:100%;max-width:3rem;height:calc(var(--v)/120*75%);min-height:2px;background:var(--ink);border-radius:.2rem .2rem 0 0}
+.week i{width:100%;max-width:3rem;height:min(calc(var(--v)/120*75%),100%);min-height:2px;background:var(--ink);border-radius:.2rem .2rem 0 0}
 .week .over i{background:var(--red)}
 .week .now i{background:repeating-linear-gradient(135deg,var(--ink) 0 6px,#5650B8 6px 12px)}
 .week-days{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;text-align:center;font-size:.8rem;color:var(--muted);margin:.25rem 0 0;padding:0;list-style:none}

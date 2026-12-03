@@ -18,13 +18,14 @@ Giới hạn đã biết (N6 — nêu rõ, không vá kiểu mã độc):
   blocked_domain vẫn được ghi để phụ huynh/trẻ xem lý do trên dashboard.
 """
 import re
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 from urllib.parse import quote
 
-from dnslib import AAAA, CNAME, QTYPE, RCODE, RR, A, DNSRecord
+from dnslib import AAAA, CNAME, QTYPE, RCODE, RR, A, DNSQuestion, DNSRecord
 from dnslib.server import BaseResolver, DNSLogger, DNSServer
 
 from ogk_agent.config import SERVER_URL
@@ -34,9 +35,9 @@ from shared.schemas import EventType, Policy
 CANARY = "use-application-dns.net"
 DEDUPE_SEC = 60
 BLOCK_TTL = 60
-_YOUTUBE = {"www.youtube.com", "m.youtube.com", "youtubei.googleapis.com",
+_YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtubei.googleapis.com",
             "youtube.googleapis.com", "www.youtube-nocookie.com"}
-_GOOGLE = re.compile(r"^www\.google\.[a-z]{2,3}(\.[a-z]{2})?$")
+_GOOGLE = re.compile(r"^(?:(?:www|encrypted|m|images)\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$")
 
 
 def _under(qname: str, domains) -> bool:
@@ -86,10 +87,13 @@ class DnsProxy(BaseResolver):
 
     # --- xử lý ---
     def resolve(self, request: DNSRecord, handler=None) -> DNSRecord:
+        reply = request.reply()
+        if not request.questions:
+            reply.header.rcode = RCODE.FORMERR
+            return reply
         qname = str(request.q.qname).rstrip(".").lower()
         qtype = request.q.qtype
         policy = self.get_policy()
-        reply = request.reply()
 
         if qname == CANARY or _under(qname, DOH_DOMAINS):
             if qname != CANARY:  # canary do Firefox tự hỏi, không phải trẻ truy cập
@@ -124,24 +128,42 @@ class DnsProxy(BaseResolver):
 
     def _lookup(self, qname: str, qtype: int) -> DNSRecord:
         key, now = (qname, qtype), time.monotonic()
-        hit = self._cache.get(key)
-        if hit and hit[0] > now:
-            return hit[1]  # shortcut: TTL trả về không giảm dần theo thời gian trong cache, đủ cho proxy cục bộ
-        ans = self._forward(DNSRecord.question(qname, QTYPE[qtype]))
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and hit[0] > now:
+                return hit[1]  # shortcut: TTL trả về không giảm dần theo thời gian trong cache, đủ cho proxy cục bộ
+        if qtype not in QTYPE.forward:
+            ans = DNSRecord(q=DNSQuestion(qname, qtype)).reply()
+            ans.header.rcode = RCODE.NOTIMP
+            return ans
+        ans = self._forward(DNSRecord(q=DNSQuestion(qname, qtype)))
         ttl = min((rr.ttl for rr in ans.rr), default=0)
+        ttl = min(ttl, 3600)
         if ttl > 0 and ans.header.rcode == RCODE.NOERROR:
-            if len(self._cache) > 10000:
-                self._cache.clear()
-            self._cache[key] = (now + ttl, ans)
+            with self._lock:
+                if len(self._cache) > 10000:
+                    self._cache.clear()
+                self._cache[key] = (now + ttl, ans)
         return ans
 
     def _forward(self, q: DNSRecord) -> DNSRecord:
-        # shortcut: chỉ hỏi upstream qua UDP, bỏ qua cờ TC (trả lời > 512 byte bị cắt) — thêm tcp=True nếu gặp
-        return DNSRecord.parse(q.send(self.upstream[0], self.upstream[1], timeout=self.timeout))
+        # Hỏi upstream qua UDP và kiểm tra nguồn + transaction ID để chống cache poisoning.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(self.timeout)
+            sock.sendto(q.pack(), self.upstream)
+            while True:
+                data, addr = sock.recvfrom(8192)
+                if addr[0] != self.upstream[0] or addr[1] != self.upstream[1]:
+                    continue
+                ans = DNSRecord.parse(data)
+                if ans.header.id == q.header.id and ans.header.qr == 1:
+                    return ans
 
     def _event(self, etype: EventType, qname: str) -> None:
         sl, now = second_level(qname), time.monotonic()
         with self._lock:
+            if len(self._seen) > 2000:
+                self._seen = {k: t for k, t in self._seen.items() if now - t < DEDUPE_SEC}
             if now - self._seen.get((etype, sl), -DEDUPE_SEC) < DEDUPE_SEC:
                 return
             self._seen[(etype, sl)] = now
@@ -159,6 +181,10 @@ class BlockPage:
         base = server_url.rstrip("/")
 
         class Handler(BaseHTTPRequestHandler):
+            def setup(self):
+                super().setup()
+                self.request.settimeout(5.0)
+
             def do_GET(self):
                 host = (self.headers.get("Host") or "").split(":")[0].lower().rstrip(".")
                 subject = second_level(host) if _HOST.match(host) else ""  # Host do client gửi: lọc ký tự
@@ -173,6 +199,7 @@ class BlockPage:
                 pass
 
         self._httpd = ThreadingHTTPServer(listen, Handler)
+        self._httpd.daemon_threads = True
         self.port = self._httpd.server_address[1]
 
     def start(self) -> None:

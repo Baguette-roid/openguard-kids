@@ -24,6 +24,17 @@ from .policy import domain_category, explain_block, latest_policy
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 BLOCK_TYPES = ("blocked_app", "blocked_domain")
+ALERT_LABELS = {
+    "clock_tamper": "Phát hiện chỉnh đồng hồ hệ thống",
+    "uninstall": "Có thao tác gỡ cài đặt ứng dụng",
+    "tray_missing": "Biểu tượng khay hệ thống bị tắt",
+    "offline_fail_open": "Thiết bị mất kết nối máy chủ quá hạn ngày dự phòng",
+}
+
+
+def _csv_safe(v: object) -> str:
+    s = str(v)
+    return "'" + s if s.startswith(("=", "+", "-", "@", "\t", "\r")) else s
 
 
 def build_report(db: Session, child: Child, days: int = 7) -> dict:
@@ -35,8 +46,9 @@ def build_report(db: Session, child: Child, days: int = 7) -> dict:
             .filter(EventRow.child_id == child.id, EventRow.ts >= start_ts).all())
     policy = latest_policy(db, child)
 
-    per_day, apps_w, apps_t, dom_w, dom_t, blocks_today, blocked_week = Counter(), Counter(), Counter(), \
-        Counter(), Counter(), [], 0
+    per_day, apps_w, apps_t, dom_w, dom_t, blocks_today, blocked_week, alerts = (
+        Counter(), Counter(), Counter(), Counter(), Counter(), [], 0, []
+    )
     for ts, typ, subject, dur in rows:
         day, is_today = datetime.fromtimestamp(ts, TZ).date(), ts >= today_ts
         if typ == "app_stop":
@@ -53,11 +65,17 @@ def build_report(db: Session, child: Child, days: int = 7) -> dict:
             if is_today:
                 blocks_today.append(dict(subject=subject, at=datetime.fromtimestamp(ts, TZ).strftime("%H:%M"),
                                          reason=explain_block(policy, subject)))
+        elif typ in ("clock_tamper", "agent_status"):
+            key = "clock_tamper" if typ == "clock_tamper" else subject
+            alerts.append(dict(type=typ, subject=subject,
+                               label=ALERT_LABELS.get(key, f"Cảnh báo hệ thống: {subject}"),
+                               at=datetime.fromtimestamp(ts, TZ).strftime("%d/%m %H:%M")))
 
     def quota(d):
         return policy.quota_weekend_min if d.weekday() >= 5 else policy.quota_weekday_min
 
-    heartbeat_sec = max((d.used_sec for d in child.devices if d.used_day == today.isoformat()), default=None)
+    heartbeat_sec = max((d.used_sec for d in child.devices
+                         if not d.revoked and d.used_day == today.isoformat()), default=None)
     used_today = (heartbeat_sec if heartbeat_sec is not None else per_day[today]) // 60
     week = []
     for i in range(days):
@@ -73,7 +91,8 @@ def build_report(db: Session, child: Child, days: int = 7) -> dict:
                 locked=any(d.locked for d in child.devices if not d.revoked), week=week,
                 apps_week=top(apps_w, True), apps_today=top(apps_t, True),
                 domains_week=top(dom_w, False), domains_today=top(dom_t, False),
-                blocked_week=blocked_week, blocks_today=blocks_today, rule_author=policy.rule_author)
+                blocked_week=blocked_week, blocks_today=blocks_today,
+                alerts=alerts[-10:][::-1], rule_author=policy.rule_author)
 
 
 @router.get("/{child_id}")
@@ -87,9 +106,9 @@ def report_csv(child_id: int, request: Request, s: WebSession = Depends(any_sess
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["muc", "ten", "gia_tri"])
-    w.writerows(("ngay", d["label"], d["used"]) for d in r["week"])
-    w.writerows(("ung_dung_phut", a["name"], a["value"]) for a in r["apps_week"])
-    w.writerows(("ten_mien_luot", a["name"], a["value"]) for a in r["domains_week"])
+    w.writerows(("ngay", _csv_safe(d["label"]), d["used"]) for d in r["week"])
+    w.writerows(("ung_dung_phut", _csv_safe(a["name"]), a["value"]) for a in r["apps_week"])
+    w.writerows(("ten_mien_luot", _csv_safe(a["name"]), a["value"]) for a in r["domains_week"])
     w.writerow(("so_lan_chan", "", r["blocked_week"]))
-    return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",  # BOM để Excel đọc đúng dấu
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",  # BOM để Excel đọc đúng dấu
                     headers={"Content-Disposition": f'attachment; filename="bao-cao-tuan-{child_id}.csv"'})

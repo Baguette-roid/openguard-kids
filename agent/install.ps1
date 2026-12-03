@@ -37,13 +37,14 @@ New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$Svc" -Name Envi
 sc.exe failure $Svc reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
 Start-Service $Svc
 
-# 4. DNS của mọi card mạng đang bật -> DNS proxy cục bộ.
+# 4. DNS của mọi card mạng đang bật -> DNS proxy cục bộ (IPv4 và xóa DNS IPv6 để tránh vượt lọc).
 Get-NetAdapter | Where-Object Status -eq "Up" | Set-DnsClientServerAddress -ServerAddresses 127.0.0.1
 
-# 5. Tray chạy khi bất kỳ ai đăng nhập (luôn hiện biểu tượng, NT1).
+# 5. Tray chạy khi bất kỳ ai đăng nhập (luôn hiện biểu tượng, NT1; không nội suy đường dẫn vào chuỗi lệnh).
+[Environment]::SetEnvironmentVariable("PYTHONPATH", "$Repo;$Agent", "Machine")
 $Pyw = Join-Path (Split-Path $Python) "pythonw.exe"
-$cmd = "`"$Pyw`" -c `"import sys; sys.path[:0]=[r'$Repo', r'$Agent']; from ogk_agent.tray.ui import main; main()`""
+$cmd = "`"$Pyw`" -m ogk_agent tray"
 Set-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -Name OpenGuardKidsTray -Value $cmd
-Start-Process $Pyw -ArgumentList "-c", "`"import sys; sys.path[:0]=[r'$Repo', r'$Agent']; from ogk_agent.tray.ui import main; main()`""
+Start-Process $Pyw -ArgumentList "-m", "ogk_agent", "tray"
 
 Write-Host "Đã cài OpenGuard Kids Agent. DNS gốc ($up) được dùng làm upstream."

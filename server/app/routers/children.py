@@ -25,7 +25,7 @@ def add_child(request: Request, name: str = Form(), birth_year: int = Form(),
     child = Child(parent_id=s.parent_id, name=name, birth_year=birth_year)
     db.add(child)
     db.flush()
-    audit(db, request, child.id, "Thêm hồ sơ của con", "", name, s=s)
+    audit(db, request, child.id, "Thêm hồ sơ của con", "", f"Năm sinh {birth_year}", s=s)
     db.commit()
     return RedirectResponse(f"/parent/devices?child={child.id}&saved=1", 303)
 
@@ -40,6 +40,8 @@ async def wipe(child_id: int, request: Request, confirm: bool = Form(False),
     for model in (EventRow, ChildRequest, AuditLog):
         db.query(model).filter(model.child_id == child.id).delete()
     db.query(CommandRow).filter(CommandRow.device_id.in_(device_ids)).delete()
+    for d in child.devices:
+        d.used_sec, d.used_day = 0, ""
     # Giữ lại đúng một dòng để chứng minh việc xóa đã xảy ra (ai, lúc nào).
     audit(db, request, child.id, "Xóa toàn bộ dữ liệu", "", "Sự kiện, yêu cầu, nhật ký", s=s)
     await push(db, queue(db, child, CommandKind.wipe))  # agent xóa bộ đệm của mình khi nhận lệnh

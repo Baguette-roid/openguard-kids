@@ -41,6 +41,7 @@ class Device(Base):
     fingerprint: Mapped[str] = mapped_column(String(128))
     hostname: Mapped[str] = mapped_column(String(128))
     secret_hash: Mapped[str] = mapped_column(String(64), index=True)  # SHA-256 của refresh token
+    refresh_expires_at: Mapped[datetime | None]
     access_hash: Mapped[str] = mapped_column(String(64), default="", index=True)  # SHA-256 của access token
     access_expires_at: Mapped[datetime | None]
     policy_key: Mapped[str] = mapped_column(Encrypted)

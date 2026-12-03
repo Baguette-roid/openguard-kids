@@ -48,6 +48,11 @@ def main(ips: list[str]) -> None:
     (OUT / "server.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
     (OUT / "server.key").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                                        serialization.NoEncryption()))
+    try:
+        import os
+        os.chmod(OUT / "server.key", 0o600)
+    except OSError:
+        pass
     spki = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     pin = base64.b64encode(hashlib.sha256(spki).digest()).decode()
     print(f"Đã tạo {OUT}\\{{ca.pem, server.pem, server.key}}\nPin SHA-256 (SPKI, base64) cho agent: {pin}")

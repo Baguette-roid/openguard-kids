@@ -80,10 +80,19 @@ def main() -> int:
     root = tk.Tk()
     root.withdraw()
     try:
-        api = partial(localapi.call, token=LOCAL_TOKEN_FILE.read_text().strip(), port=LOCAL_API_PORT)
+        token_box = {"token": LOCAL_TOKEN_FILE.read_text(encoding="utf-8").strip()}
     except OSError:
         messagebox.showerror("OpenGuard Kids", "Dịch vụ OpenGuard Kids chưa chạy.")
         return 1
+
+    def api(path: str, body: dict | None = None, *, timeout: float = 20) -> dict:
+        try:
+            return localapi.call(path, body, token=token_box["token"], port=LOCAL_API_PORT, timeout=timeout)
+        except RuntimeError as e:
+            if "sai token" in str(e).lower():
+                token_box["token"] = LOCAL_TOKEN_FILE.read_text(encoding="utf-8").strip()
+                return localapi.call(path, body, token=token_box["token"], port=LOCAL_API_PORT, timeout=timeout)
+            raise
 
     actions: queue.SimpleQueue = queue.SimpleQueue()  # menu chạy ở luồng của pystray; tkinter chỉ ở luồng chính
     st = {"remaining": None, "lock_pending": False}
@@ -99,11 +108,11 @@ def main() -> int:
         shown = icon.visible
     except Exception:
         shown = False
-    if not shown:  # NT1
+    if not shown:  # NT1: không hiện được biểu tượng -> báo service ghi nhận tray_missing và tự dừng
         try:
             api("/stop", {})
         except Exception:
-            pass  # service không chạy thì cũng không có gì để dừng
+            pass
         return 1
     icon.notify("OpenGuard Kids đang bật. Bấm vào biểu tượng đồng hồ để xem còn bao nhiêu giờ.", "OpenGuard Kids")
 
@@ -133,7 +142,9 @@ def main() -> int:
                     api("/request", {"kind": "unblock", "subject": site.strip()})
                     messagebox.showinfo("Đã gửi", "Đã gửi cho bố mẹ xem lại.")
             elif action == "privacy":
-                webbrowser.open(api("/child-link")["url"])
+                url = api("/child-link")["url"]
+                if url.startswith(("https://", "http://")):
+                    webbrowser.open(url)
         except Exception as e:
             messagebox.showerror("Chưa gửi được", f"Chưa gửi được, em thử lại sau nhé.\n({e})")
 

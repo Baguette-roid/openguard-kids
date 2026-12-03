@@ -35,7 +35,7 @@ def main(argv: list[str]) -> int:
             agent.stop_event.set()
         return 0
     if cmd == "uninstall-check" and len(argv) == 2:
-        if not agent.sync.parent_login_ok(argv[1], sys.stdin.readline().strip()):
+        if not agent.sync.parent_login_ok(argv[1], sys.stdin.readline().rstrip("\r\n")):
             print("Mật khẩu phụ huynh không đúng.")
             return 1
         from shared.schemas import EventType

@@ -51,7 +51,9 @@ def _fmt(field: str, v) -> str:
 
 LABELS = {"quota_weekday_min": "Hạn mức ngày thường", "quota_weekend_min": "Hạn mức cuối tuần",
           "blocked_domains": "Tên miền luôn chặn", "allowed_domains": "Tên miền luôn cho phép",
-          "app_rules": "Ứng dụng bị chặn", "safesearch": "Tìm kiếm an toàn"}
+          "app_rules": "Ứng dụng theo luật", "app_mode": "Chế độ lọc ứng dụng",
+          "group_budgets_min": "Ngân sách nhóm ứng dụng", "offline_grace_days": "Số ngày dự phòng ngoại tuyến",
+          "safesearch": "Tìm kiếm an toàn"}
 
 
 def diff_policy(old: Policy, new: Policy) -> list[tuple[str, str, str]]:
@@ -104,7 +106,10 @@ def domain_category(domain: str) -> str:
 def explain_block(policy: Policy, subject: str) -> str:
     """NT4: lý do chặn bằng lời cho trẻ."""
     s = subject.lower()
-    if any(r.name.lower() == s for r in policy.app_rules):
+    in_app_rules = any(r.name.lower() == s for r in policy.app_rules)
+    if policy.app_mode == Action.block and s.endswith(".exe") and not in_app_rules:
+        return "Ứng dụng này chưa có trong danh sách ứng dụng được phép mở."
+    if policy.app_mode == Action.allow and in_app_rules:
         return "Ứng dụng này nằm trong danh sách chưa được mở."
     if any(s == d or s.endswith("." + d) for d in policy.blocked_domains):
         return "Trang này nằm trong danh sách bố mẹ đã chặn."
@@ -156,7 +161,15 @@ async def policy_form(child_id: int, request: Request, s: WebSession = Depends(p
         sha = f.get("new_sha", "").strip().lower() or None
         if sha and not SHA_RE.match(sha):
             raise HTTPException(400, "Mã băm SHA-256 phải gồm 64 ký tự 0-9, a-f")
-        apps.append(AppRule(name=new_app[:128], sha256=sha))
+        group = f.get("new_app_group", "").strip().lower() or None
+        apps.append(AppRule(name=new_app[:128], sha256=sha, group=group))
+    group_budgets = dict(old.group_budgets_min)
+    for g_key in ("games", "entertainment", "social"):
+        raw_g = f.get(f"budget-{g_key}", "").strip()
+        if raw_g:
+            group_budgets[g_key] = int(raw_g)
+        elif f"budget-{g_key}" in f:
+            group_budgets.pop(g_key, None)
     try:
         new = old.model_copy(update=dict(
             quota_weekday_min=int(f.get("quota_weekday_min", old.quota_weekday_min)),
@@ -164,6 +177,9 @@ async def policy_form(child_id: int, request: Request, s: WebSession = Depends(p
             schedule=[[(d, s_) in slots for s_ in range(SLOTS_PER_DAY)] for d in range(7)],
             category_actions={c: Action(f.get(f"cat-{c.value}", "allow")) for c in Category},
             safesearch="safesearch" in f,
+            app_mode=Action(f.get("app_mode", old.app_mode.value)),
+            offline_grace_days=int(f.get("offline_grace_days", old.offline_grace_days)),
+            group_budgets_min=group_budgets,
             blocked_domains=_domains(f.get("blocked_domains", "")),
             allowed_domains=_domains(f.get("allowed_domains", "")),
             app_rules=apps,

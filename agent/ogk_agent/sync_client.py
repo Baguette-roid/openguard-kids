@@ -40,10 +40,31 @@ class PinnedContext(ssl.SSLContext):
         kwargs["do_handshake_on_connect"] = True  # websockets truyền False; ép bắt tay để kiểm pin trước
         s = super().wrap_socket(sock, *args, **kwargs)
         der = s.getpeercert(binary_form=True)
-        if not der or not hmac.compare_digest(spki_pin(der), self.pin):
+        if not der:
+            s.close()
+            raise ssl.SSLError("Không nhận được chứng chỉ từ máy chủ")
+        try:
+            from datetime import datetime, timezone
+            from cryptography import x509
+
+            cert = x509.load_der_x509_certificate(der)
+            now_utc = datetime.now(timezone.utc)
+            if now_utc < cert.not_valid_before_utc or now_utc > cert.not_valid_after_utc:
+                s.close()
+                raise ssl.SSLError("Chứng chỉ máy chủ chưa có hiệu lực hoặc đã hết hạn")
+            pin_val = spki_pin(der)
+        except ssl.SSLError:
+            raise
+        except Exception as e:
+            s.close()
+            raise ssl.SSLError(f"Chứng chỉ máy chủ không hợp lệ: {e}") from e
+        if not hmac.compare_digest(pin_val, self.pin):
             s.close()
             raise ssl.SSLError("Chứng chỉ máy chủ không khớp pin")
         return s
+
+    def wrap_bio(self, *args, **kwargs):
+        raise ssl.SSLError("BIO mode không được hỗ trợ khi bật certificate pinning")
 
 
 def pinned_context(pin: str) -> PinnedContext:
@@ -61,6 +82,8 @@ def ssl_for(pin: str = PINNED_CERT_SHA256):
 
 def verify_policy(sp: SignedPolicy, key: str) -> bool:
     """Giống server/app/security.py: HMAC-SHA256(policy_key, policy.model_dump_json())."""
+    if not key:
+        return False
     expected = hmac.new(key.encode(), sp.policy.model_dump_json().encode(), hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, sp.sig)
 
@@ -73,9 +96,12 @@ class SyncClient:
         self.cache, self.server_url, self.pin = cache, server_url.rstrip("/"), pin
         self.http = http or httpx.Client(base_url=self.server_url, verify=ssl_for(pin), timeout=15)
         sp = cache.load_policy()
-        self.policy: Policy | None = sp.policy if sp else None
+        self.policy: Policy | None = (
+            sp.policy if sp and verify_policy(sp, cache.get("policy_key", "")) else None
+        )
         self._done = set(json.loads(cache.get("done_cmds", "[]")))
         self._lock = threading.Lock()  # heartbeat và WebSocket cùng ghi danh sách lệnh đã xử lý
+        self._refresh_lock = threading.Lock()
 
     # ---- trạng thái ----
     @property
@@ -118,24 +144,32 @@ class SyncClient:
         self.fetch_policy()
 
     def refresh(self) -> bool:
-        r = self.http.post("/enroll/refresh", json={"refresh_token": self.cache.get("refresh", "")})
-        if r.status_code != 200:
-            return False  # thiết bị đã bị gỡ: giữ chính sách cũ, phụ huynh cần ghép đôi lại
-        self._save_tokens(TokenPair.model_validate(r.json()))
-        return True
+        with self._refresh_lock:
+            current_refresh = self.cache.get("refresh", "")
+            if not current_refresh:
+                return False
+            r = self.http.post("/enroll/refresh", json={"refresh_token": current_refresh})
+            if r.status_code != 200:
+                return False  # thiết bị đã bị gỡ: giữ chính sách cũ, phụ huynh cần ghép đôi lại
+            self._save_tokens(TokenPair.model_validate(r.json()))
+            return True
 
     def fetch_policy(self) -> bool:
-        """Tải chính sách; chữ ký sai thì từ chối và giữ bản cũ."""
+        """Tải chính sách; chữ ký sai hoặc phiên bản tụt lùi thì từ chối và giữ bản cũ."""
         sp = SignedPolicy.model_validate(self._call("GET", "/policy").json())
         if not verify_policy(sp, self.cache.get("policy_key", "")):
+            return False
+        if self.policy is not None and sp.policy.version < self.policy.version:
+            return False  # chống hạ cấp (rollback) về chính sách cũ
+        if self.child_id and sp.policy.child_id != self.child_id:
             return False
         self.cache.save_policy(sp)
         self.cache.set("child_id", sp.policy.child_id)
         self.policy = sp.policy
         return True
 
-    def heartbeat(self, used_sec: int, locked: bool) -> HeartbeatReply:
-        hb = Heartbeat(device_id=self.device_id, agent_ts=int(time.time()), used_sec=used_sec,
+    def heartbeat(self, used_sec: int, locked: bool, now: float | None = None) -> HeartbeatReply:
+        hb = Heartbeat(device_id=self.device_id, agent_ts=int(now or time.time()), used_sec=used_sec,
                        policy_version=self.policy.version if self.policy else -1, locked=locked)
         reply = HeartbeatReply.model_validate(self._call("POST", "/heartbeat", json=hb.model_dump()).json())
         if self.policy is None or reply.policy_version > self.policy.version:
@@ -151,16 +185,16 @@ class SyncClient:
             n += len(batch)
         return n
 
-    def sync(self, used_sec: int, locked: bool) -> tuple[HeartbeatReply | None, list[Command]]:
+    def sync(self, used_sec: int, locked: bool, now: float | None = None) -> tuple[HeartbeatReply | None, list[Command]]:
         """Một vòng 60 giây. Mất mạng thì trả (None, []) và chạy tiếp bằng bộ đệm."""
         if not self.enrolled:
             return None, []
         try:
-            reply = self.heartbeat(used_sec, locked)
+            reply = self.heartbeat(used_sec, locked, now=now)
             self.push_events()
         except (httpx.HTTPStatusError, *NET_ERRORS):
             return None, []
-        self.cache.set("last_sync_ts", str(int(time.time())))
+        self.cache.set("last_sync_ts", str(int(now or time.time())))
         return reply, [c for c in reply.commands if self.accept(c)]
 
     def accept(self, cmd: Command) -> bool:

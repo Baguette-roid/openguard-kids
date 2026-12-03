@@ -1,10 +1,12 @@
 import asyncio
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from .config import COOKIE_SECURE
 from .crypto import aes
 from .db import SessionLocal
 from .deps import LoginRequired
@@ -15,8 +17,11 @@ from .templating import DASHBOARD
 
 async def purge_daily():
     while True:
-        with SessionLocal() as db:
-            purge(db)
+        try:
+            with SessionLocal() as db:
+                purge(db)
+        except Exception:
+            pass
         await asyncio.sleep(24 * 3600)
 
 
@@ -29,7 +34,32 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     aes()  # thiếu OGK_DATA_KEY thì dừng ngay, không chạy với dữ liệu không mã hóa
-    app = FastAPI(title="OGK-Server", lifespan=lifespan)
+    dev_docs = os.getenv("OGK_DEV_DOCS", "0") == "1"
+    app = FastAPI(
+        title="OGK-Server",
+        lifespan=lifespan,
+        docs_url="/docs" if dev_docs else None,
+        redoc_url="/redoc" if dev_docs else None,
+        openapi_url="/openapi.json" if dev_docs else None,
+    )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+        if not request.url.path.startswith("/static/"):
+            resp.headers.setdefault("Cache-Control", "no-store")
+        if COOKIE_SECURE:
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return resp
+
     for r in (auth, enroll, policy, events, heartbeat, commands, requests, reports, audit, children, pages):
         app.include_router(r.router)
     app.mount("/static", StaticFiles(directory=DASHBOARD / "static"), name="static")

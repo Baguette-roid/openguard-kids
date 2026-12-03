@@ -1,9 +1,10 @@
 {# Thành phần dùng chung cho trang phụ huynh và trang của trẻ #}
 
 {% macro ruler(used, quota) %}
+{% set safe_quota = [quota, 1]|max %}
 <div class="ruler{% if used >= quota %} full{% endif %}" role="img"
      aria-label="Đã dùng {{ used }} trên {{ quota }} phút"
-     style="--used:{{ used }};--quota:{{ quota }};--ticks:{{ (quota / 10)|round(0, 'ceil')|int }}"><i></i></div>
+     style="--used:{{ used }};--quota:{{ safe_quota }};--ticks:{{ [(safe_quota / 10)|round(0, 'ceil')|int, 1]|max }}"><i></i></div>
 <div class="ruler-ends"><span>0</span><span>mỗi vạch là 10 phút</span><span>{{ quota }} phút</span></div>
 {% endmacro %}
 

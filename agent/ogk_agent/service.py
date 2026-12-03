@@ -5,7 +5,9 @@ Service chạy ở session 0 nên không tự khóa màn hình được (LockWor
 tray hỏi /tray mỗi giây, thấy `lock` thì hiện lý do rồi khóa phiên.
 Không ẩn: service có tên, mô tả rõ, gỡ được bằng uninstall.ps1 (cần mật khẩu phụ huynh).
 """
+import json
 import logging
+import math
 import queue
 import sys
 import threading
@@ -54,7 +56,14 @@ class Agent:
         day = cache.get("used_day")
         self.limits = Limits(float(cache.get("used_sec") or 0), date.fromisoformat(day) if day else None)
         self.limits.bonus_sec = float(cache.get("bonus_sec") or 0)
+        try:
+            self.limits.group_used = {str(k): float(v) for k, v in json.loads(cache.get("group_used") or "{}").items()}
+        except (ValueError, TypeError):
+            self.limits.group_used = {}
+        forced_raw = cache.get("forced")
+        self.limits.forced = forced_raw == "1" if forced_raw in ("0", "1") else None
         self.lock = threading.RLock()  # tick, lệnh WebSocket, localapi chạy ở các luồng khác nhau
+        self._sync_lock = threading.Lock()
         self.tray = {"idle_sec": 0.0, "session_locked": False, "fg_pid": 0, "seen": 0.0}
         self.blocked: list[dict] = []  # app vừa bị chặn, chờ tray hiện cửa sổ lý do (NT4)
         self.locked, self.reason, self.remaining = False, "", 0.0
@@ -80,7 +89,8 @@ class Agent:
         if p is None or not self.sync.device_id:
             return  # chưa ghép đôi: không có ai để báo
         self.cache.enqueue(make_event(type, subject, device_id=self.sync.device_id, child_id=p.child_id,
-                                      policy_id=p.version, duration_sec=int(duration)))
+                                      policy_id=p.version, duration_sec=int(duration),
+                                      ts=int(self.clock.trusted_now())))
 
     # ---- mỗi giây ----
     def tick(self, dt: float) -> None:
@@ -98,7 +108,7 @@ class Agent:
             d = self.limits.tick(now_wall, dt, session_locked, idle, p, self.appctl.foreground_group(p))
             for ev in d.events:
                 self.emit(*ev)
-            fail_open = self.sync.offline_expired()
+            fail_open = self.sync.offline_expired(now=self.clock.trusted_now())
             if fail_open and not self.fail_open:
                 self.emit(EventType.agent_status, "offline_fail_open")
             self.fail_open = fail_open
@@ -114,16 +124,27 @@ class Agent:
     def save_counters(self) -> None:
         self.cache.set("used_sec", str(int(self.limits.counter.used_sec)))
         self.cache.set("bonus_sec", str(int(self.limits.bonus_sec)))
+        self.cache.set("group_used", json.dumps({k: int(v) for k, v in self.limits.group_used.items()}))
+        if self.limits.forced is None:
+            self.cache.set("forced", "")
+        else:
+            self.cache.set("forced", "1" if self.limits.forced else "0")
         if self.limits.day:
             self.cache.set("used_day", self.limits.day.isoformat())
 
     # ---- mỗi 60 giây ----
     def do_sync(self) -> None:
-        reply, cmds = self.sync.sync(int(self.limits.counter.used_sec), self.locked)
-        if reply and self.clock.check_server(reply.server_ts) and TAMPER:
-            self.emit(TAMPER, "clock")
-        for c in cmds:
-            self.on_command(c)
+        if not self._sync_lock.acquire(blocking=False):
+            return
+        try:
+            now_ts = self.clock.trusted_now()
+            reply, cmds = self.sync.sync(int(self.limits.counter.used_sec), self.locked, now=now_ts)
+            if reply and self.clock.check_server(reply.server_ts) and TAMPER:
+                self.emit(TAMPER, "clock")
+            for c in cmds:
+                self.on_command(c)
+        finally:
+            self._sync_lock.release()
 
     def on_command(self, cmd: Command) -> None:
         """Lệnh đã qua SyncClient.accept (không lặp, wipe đã xóa bộ đệm)."""
@@ -134,13 +155,24 @@ class Agent:
                 self.limits.force_unlock()
             elif cmd.kind == CommandKind.add_time:
                 self.limits.add_time(cmd.minutes or 15)
+            elif cmd.kind == CommandKind.wipe:
+                self.limits.counter.used_sec = 0.0
+                self.limits.bonus_sec = 0.0
+                self.limits.group_used.clear()
+                self.limits.forced = None
+                self.limits._group_blocked.clear()
+                self.limits._warned.clear()
+                self.save_counters()
             log.info("Lệnh %s", cmd.kind.value)
 
     # ---- kênh tray (localapi) ----
     def handle(self, path: str, body: dict) -> dict:
         if path == "/tray":
+            idle = float(body.get("idle_sec", 0))
+            if not math.isfinite(idle) or idle < 0:
+                raise ValueError("idle_sec không hợp lệ")
             with self.lock:
-                self.tray = {"idle_sec": float(body.get("idle_sec", 0)),
+                self.tray = {"idle_sec": idle,
                              "session_locked": bool(body.get("session_locked")),
                              "fg_pid": int(body.get("fg_pid") or 0), "seen": time.monotonic()}
                 blocked, self.blocked = self.blocked, []
@@ -153,7 +185,7 @@ class Agent:
         if path == "/child-link":
             return {"url": self.sync.child_link()}
         if path == "/stop":
-            # NT1: tray không hiện được biểu tượng -> agent tự dừng, có ghi sự kiện để phụ huynh thấy.
+            # NT1: tray không hiện được biểu tượng -> agent tự dừng, có ghi sự kiện cảnh báo phụ huynh.
             self.emit(EventType.agent_status, "tray_missing")
             self.stop_event.set()
             return {"ok": True}
@@ -162,18 +194,25 @@ class Agent:
     # ---- vòng lặp ----
     def run(self) -> None:
         stoppers = []
+        dq: queue.SimpleQueue = queue.SimpleQueue()  # DNS chạy luồng riêng; ghép vào sự kiện ở luồng chính
         try:
             from ogk_agent.dns_proxy import BlockPage, DnsProxy
             f = DATA_DIR / "upstream_dns.txt"  # install.ps1 lưu DNS gốc của máy trước khi đổi về 127.0.0.1
             ip = (f.read_text().split() if f.exists() else []) or ["1.1.1.1"]
-            dq: queue.SimpleQueue = queue.SimpleQueue()  # DNS chạy luồng riêng; ghép vào sự kiện ở luồng chính
-            for s in (DnsProxy(lambda: self.sync.policy, lambda *e: dq.put(e), upstream=(ip[0], 53)),
-                      BlockPage(SERVER_URL)):
-                s.start()
-                stoppers.append(s.stop)
-        except OSError as e:  # cổng 53/80 cần quyền admin; chạy foreground không admin thì bỏ lọc DNS
-            log.warning("Không mở được DNS proxy/trang chặn: %s", e)
-            dq = queue.SimpleQueue()
+            try:
+                dns = DnsProxy(lambda: self.sync.policy, lambda *e: dq.put(e), upstream=(ip[0], 53))
+                dns.start()
+                stoppers.append(dns.stop)
+            except OSError as e:
+                log.warning("Không mở được DNS proxy (cổng 53): %s", e)
+            try:
+                bp = BlockPage(SERVER_URL)
+                bp.start()
+                stoppers.append(bp.stop)
+            except OSError as e:
+                log.warning("Không mở được trang chặn (cổng 80): %s", e)
+        except Exception as e:
+            log.warning("Lỗi khởi tạo DNS/BlockPage: %s", e)
         httpd = localapi.serve(self.handle, localapi.new_token(LOCAL_TOKEN_FILE), LOCAL_API_PORT)
         stoppers.append(httpd.shutdown)
         threading.Thread(target=self.sync.ws_loop, args=(self.on_command, self.stop_event), daemon=True).start()
@@ -185,7 +224,7 @@ class Agent:
             while not dq.empty():
                 self.emit(*dq.get())
             if now >= next_sync:
-                self.do_sync()
+                threading.Thread(target=self.do_sync, daemon=True).start()
                 next_sync = now + HEARTBEAT_SEC
         self.appctl.stop()
         self.save_counters()
@@ -223,6 +262,10 @@ if win32serviceutil:
 
         def SvcStop(self):
             self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
+            if self.agent:
+                self.agent.stop_event.set()
+
+        def SvcShutdown(self):
             if self.agent:
                 self.agent.stop_event.set()
 

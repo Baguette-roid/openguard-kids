@@ -1,3 +1,4 @@
+import re
 from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator
@@ -5,6 +6,8 @@ from pydantic import BaseModel, Field, field_validator
 from .constants import ACCESS_TOKEN_TTL_SEC, SLOTS_PER_DAY
 
 URL_CHARS = set("/:?#@\\")
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,63}$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def not_url(v: str) -> str:
@@ -44,13 +47,13 @@ class Action(str, Enum):
 
 class Event(BaseModel):
     idem_key: str = Field(min_length=8, max_length=64)  # chống trùng khi đồng bộ lô
-    ts: int
+    ts: int = Field(ge=0)
     device_id: str
     child_id: str
     type: EventType
     subject: str = Field(max_length=253)  # tên app hoặc tên miền cấp hai, KHÔNG phải URL
-    duration_sec: int = 0
-    policy_id: int
+    duration_sec: int = Field(0, ge=0, le=86400)
+    policy_id: int = Field(ge=0)
 
     _subject = field_validator("subject")(not_url)
 
@@ -60,13 +63,23 @@ class EventBatch(BaseModel):
 
 
 class AppRule(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=128)
     sha256: str | None = None
-    group: str | None = None
+    group: str | None = Field(None, max_length=64)
+
+    @field_validator("sha256")
+    @classmethod
+    def _valid_sha256(cls, v: str | None) -> str | None:
+        if v is None or v == "":
+            return None
+        v = v.strip().lower()
+        if not SHA256_RE.match(v):
+            raise ValueError("Mã băm SHA-256 phải gồm 64 ký tự 0-9, a-f")
+        return v
 
 
 class Policy(BaseModel):
-    version: int
+    version: int = Field(ge=0)
     child_id: str
     quota_weekday_min: int = Field(90, ge=0, le=1440)
     quota_weekend_min: int = Field(120, ge=0, le=1440)
@@ -78,8 +91,8 @@ class Policy(BaseModel):
     blocked_domains: list[str] = []
     allowed_domains: list[str] = []
     safesearch: bool = True
-    offline_grace_days: int = 7
-    rule_author: str = ""  # NT4: ai đặt luật
+    offline_grace_days: int = Field(7, ge=1, le=30)
+    rule_author: str = Field("", max_length=64)  # NT4: ai đặt luật
 
     @field_validator("schedule")
     @classmethod
@@ -87,6 +100,27 @@ class Policy(BaseModel):
         if len(v) != 7 or any(len(day) != SLOTS_PER_DAY for day in v):
             raise ValueError("schedule phải là ma trận 7 x 48")
         return v
+
+    @field_validator("blocked_domains", "allowed_domains")
+    @classmethod
+    def _valid_domains(cls, v: list[str]) -> list[str]:
+        out = []
+        for item in v:
+            d = item.strip().lower().rstrip(".")
+            if not d:
+                continue
+            if not DOMAIN_RE.match(d):
+                raise ValueError(f"Tên miền không hợp lệ: {d[:80]}")
+            out.append(d)
+        return sorted(set(out))
+
+    @field_validator("group_budgets_min")
+    @classmethod
+    def _valid_budgets(cls, v: dict[str, int]) -> dict[str, int]:
+        for k, mins in v.items():
+            if not k.strip() or not 0 <= mins <= 1440:
+                raise ValueError(f"Ngân sách nhóm {k!r} phải từ 0 đến 1440 phút")
+        return {k.strip(): mins for k, mins in v.items()}
 
 
 class SignedPolicy(BaseModel):
@@ -109,9 +143,9 @@ class Command(BaseModel):
 
 class Heartbeat(BaseModel):
     device_id: str
-    agent_ts: int
-    used_sec: int
-    policy_version: int
+    agent_ts: int = Field(ge=0)
+    used_sec: int = Field(ge=0, le=86400)
+    policy_version: int = Field(ge=0)
     locked: bool = False
 
 

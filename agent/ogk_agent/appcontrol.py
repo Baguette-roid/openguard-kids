@@ -18,15 +18,21 @@ SHELL_ALLOW = frozenset({
     "explorer.exe", "searchhost.exe", "searchapp.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe",
     "lockapp.exe", "logonui.exe", "applicationframehost.exe", "textinputhost.exe", "taskmgr.exe",
     "systemsettings.exe", "consent.exe", "dwm.exe", "winlogon.exe", "csrss.exe",
+    "smss.exe", "wininit.exe", "services.exe", "lsass.exe", "svchost.exe", "sihost.exe", "ctfmon.exe",
 })
 
 _hash_cache: dict[tuple[str, int, int], str] = {}
+_MAX_HASH_FILE_BYTES = 200 * 1024 * 1024  # 200 MB
 
 
 def file_sha256(path: str) -> str:
     st = os.stat(path)
+    if st.st_size > _MAX_HASH_FILE_BYTES:
+        raise OSError("Tệp thực thi quá lớn để băm đồng bộ")
     key = (path, st.st_mtime_ns, st.st_size)
     if key not in _hash_cache:
+        if len(_hash_cache) >= 2048:
+            _hash_cache.pop(next(iter(_hash_cache)))
         h = hashlib.sha256()
         with open(path, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -89,12 +95,14 @@ class AppControl:
 
     def _verdict(self, name: str, exe: str | None, policy: Policy) -> str | None:
         """Trả lý do chặn (tiếng Việt, có người đặt luật) hoặc None nếu được chạy."""
+        if name.lower() in SHELL_ALLOW:
+            return None
         author = policy.rule_author or "phụ huynh"
         if policy.app_mode == Action.allow:
             # Luật có group là luật ngân sách nhóm (A10), không phải luật chặn.
             rule = match_rule(name, exe, [r for r in policy.app_rules if not r.group])
             return f"Ứng dụng {name} bị chặn theo luật “{rule.name}” do {author} đặt." if rule else None
-        if name.lower() in SHELL_ALLOW or match_rule(name, exe, policy.app_rules):
+        if match_rule(name, exe, policy.app_rules):
             return None
         return f"Ứng dụng {name} không nằm trong danh sách ứng dụng được phép do {author} đặt."
 

@@ -15,6 +15,17 @@
   </form>
 </section>
 
+{% if r.alerts %}
+<section class="danger">
+  <h2>Cảnh báo an toàn thiết bị</h2>
+  <ul class="items">
+    {% for a in r.alerts %}
+    <li><b>{{ a.label }}</b> <small class="muted">({{ a.at }})</small></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section>
   <h2>7 ngày gần đây</h2>
   <ol class="week" aria-label="Số phút dùng máy mỗi ngày">

@@ -1,7 +1,7 @@
 import time
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from shared.schemas import Command, Heartbeat, HeartbeatReply
@@ -16,6 +16,8 @@ router = APIRouter(tags=["heartbeat"])
 
 @router.post("/heartbeat", response_model=HeartbeatReply)
 def heartbeat(hb: Heartbeat, device: Device = Depends(current_device), db: Session = Depends(get_db)):
+    if hb.device_id != str(device.id):
+        raise HTTPException(403, "device_id không khớp token")
     device.last_seen = now()
     device.locked, device.policy_version = hb.locked, hb.policy_version
     device.used_sec, device.used_day = max(0, hb.used_sec), datetime.now(TZ).date().isoformat()

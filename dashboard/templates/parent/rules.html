@@ -11,6 +11,13 @@
   <div class="row">
     <div><label for="qd">Ngày thường (phút)</label><input id="qd" name="quota_weekday_min" type="number" min="0" max="1440" step="5" value="{{ p.quota_weekday_min }}"></div>
     <div><label for="qe">Cuối tuần (phút)</label><input id="qe" name="quota_weekend_min" type="number" min="0" max="1440" step="5" value="{{ p.quota_weekend_min }}"></div>
+    <div><label for="og">Dự phòng ngoại tuyến (ngày)</label><input id="og" name="offline_grace_days" type="number" min="1" max="30" value="{{ p.offline_grace_days }}"></div>
+  </div>
+  <h3>Ngân sách theo nhóm ứng dụng (phút/ngày, để trống nếu không giới hạn)</h3>
+  <div class="row">
+    <div><label for="bg-games">Trò chơi</label><input id="bg-games" name="budget-games" type="number" min="0" max="1440" value="{{ p.group_budgets_min.get('games', '') }}"></div>
+    <div><label for="bg-entertainment">Giải trí</label><input id="bg-entertainment" name="budget-entertainment" type="number" min="0" max="1440" value="{{ p.group_budgets_min.get('entertainment', '') }}"></div>
+    <div><label for="bg-social">Mạng xã hội</label><input id="bg-social" name="budget-social" type="number" min="0" max="1440" value="{{ p.group_budgets_min.get('social', '') }}"></div>
   </div>
 </section>
 
@@ -55,16 +62,24 @@
 </section>
 
 <section>
-  <h2>Ứng dụng bị chặn</h2>
-  <p>Ứng dụng được nhận diện bằng mã băm SHA-256 của tệp chạy, nên đổi tên tệp vẫn bị chặn.</p>
+  <h2>Kiểm soát ứng dụng</h2>
+  <div class="field">
+    <label for="am">Chế độ lọc ứng dụng</label>
+    <select id="am" name="app_mode">
+      <option value="allow"{% if p.app_mode == "allow" %} selected{% endif %}>Danh sách chặn (mặc định cho phép, chặn ứng dụng liệt kê)</option>
+      <option value="block"{% if p.app_mode == "block" %} selected{% endif %}>Danh sách cho phép (chỉ cho phép ứng dụng liệt kê)</option>
+    </select>
+  </div>
+  <p>Ứng dụng được nhận diện bằng mã băm SHA-256 của tệp chạy, nên đổi tên tệp vẫn bị nhận diện.</p>
   <ul class="items">
     {% for a in p.app_rules %}
-    <li><label class="check"><input type="checkbox" name="keep_app" value="{{ a.name }}" checked> <span><b>{{ a.name }}</b> <small>{% if a.sha256 %}mã băm {{ a.sha256[:12] }}…{% else %}chưa có mã băm, chỉ khớp theo tên{% endif %}. Bỏ chọn để gỡ khỏi danh sách.</small></span></label></li>
+    <li><label class="check"><input type="checkbox" name="keep_app" value="{{ a.name }}" checked> <span><b>{{ a.name }}</b> <small>{% if a.group %}[{{ a.group }}] {% endif %}{% if a.sha256 %}mã băm {{ a.sha256[:12] }}…{% else %}chưa có mã băm, chỉ khớp theo tên{% endif %}. Bỏ chọn để gỡ khỏi danh sách.</small></span></label></li>
     {% endfor %}
   </ul>
   <div class="row" style="margin-top:1rem">
     <div class="field"><label for="na">Thêm ứng dụng (tên tệp chạy)</label><input id="na" name="new_app" type="text" placeholder="ví dụ: game.exe" autocomplete="off" maxlength="128"></div>
     <div class="field"><label for="ns">Mã băm SHA-256 (không bắt buộc)</label><input id="ns" name="new_sha" type="text" autocomplete="off" spellcheck="false" pattern="[0-9a-fA-F]{64}"></div>
+    <div class="field"><label for="ng">Nhóm (tuỳ chọn)</label><input id="ng" name="new_app_group" type="text" placeholder="games" autocomplete="off" maxlength="64"></div>
   </div>
 </section>
 

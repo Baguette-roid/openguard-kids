@@ -1,4 +1,6 @@
 """Lệnh khẩn (khóa / mở khóa / +15 phút / xóa bộ đệm): đẩy qua WebSocket, heartbeat là đường dự phòng."""
+import asyncio
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -13,6 +15,15 @@ from ..models import Child, CommandRow, WebSession
 router = APIRouter(tags=["commands"])
 # shortcut: kết nối giữ trong RAM của một tiến trình; nhiều worker thì cần pub/sub (vd Redis).
 conns: dict[int, set[WebSocket]] = {}
+
+
+async def close_device(device_id: int, code: int = 4401) -> None:
+    """Ngắt mọi kết nối WebSocket đang mở của thiết bị bị thu hồi."""
+    for ws in list(conns.pop(device_id, ())):
+        try:
+            await ws.close(code=code)
+        except Exception:
+            pass
 
 
 def queue(db: Session, child: Child, kind: CommandKind, minutes: int = 0) -> list[CommandRow]:
@@ -52,15 +63,22 @@ async def commands_ws(ws: WebSocket):
     with SessionLocal() as db:
         device = device_by_token(db, token)
         device_id = device.id if device else None
+    await ws.accept()
     if device_id is None:
         await ws.close(code=4401)
         return
-    await ws.accept()
     conns.setdefault(device_id, set()).add(ws)
     try:
         while True:
-            await ws.receive_text()  # agent gửi "ping" giữ kết nối; nội dung bỏ qua
+            try:
+                await asyncio.wait_for(ws.receive_text(), timeout=60.0)
+            except asyncio.TimeoutError:
+                pass
+            with SessionLocal() as db:
+                if device_by_token(db, token) is None:
+                    await ws.close(code=4401)
+                    break
     except WebSocketDisconnect:
         pass
     finally:
-        conns[device_id].discard(ws)
+        conns.get(device_id, set()).discard(ws)
