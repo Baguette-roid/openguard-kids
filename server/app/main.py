@@ -3,12 +3,14 @@ from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import COOKIE_SECURE
 from .crypto import aes
 from .db import SessionLocal
+
+MAX_BODY = 1024 * 1024  # lô 500 sự kiện chỉ ~200 KB
 from .deps import LoginRequired
 from .routers import audit, auth, children, commands, enroll, events, heartbeat, pages, policy, reports, requests
 from .routers.children import purge
@@ -42,6 +44,13 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if dev_docs else None,
         openapi_url="/openapi.json" if dev_docs else None,
     )
+
+    @app.middleware("http")
+    async def body_limit(request: Request, call_next):
+        # shortcut: chỉ xét Content-Length, body chunked không có header này lọt qua; cần thì đặt giới hạn ở reverse proxy
+        if int(request.headers.get("content-length") or 0) > MAX_BODY:
+            return PlainTextResponse("Yêu cầu quá lớn", 413)
+        return await call_next(request)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

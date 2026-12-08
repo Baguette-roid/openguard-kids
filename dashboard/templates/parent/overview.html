@@ -2,17 +2,16 @@
 {% block title %}Tổng quan của {{ child.name }} | OpenGuard Kids{% endblock %}
 {% block content %}
 <section>
-  <h1>Hôm nay {{ child.name }} đã dùng máy</h1>
+  <h1>Hôm nay của {{ child.name }}</h1>
   <p class="big">{{ child.used_min }} <small>trên {{ child.quota_min }} phút, còn {{ left_min }} phút</small></p>
   {{ m.ruler(child.used_min, child.quota_min) }}
-  <p class="muted">{% if child.locked %}Máy đang khóa.{% else %}Máy đang mở.{% endif %}
-    Lệnh dưới đây tới máy của con trong vòng 5 giây.</p>
-  <form class="row" method="post" action="/commands/{{ child.id }}">
+  <form class="row controls" method="post" action="/commands/{{ child.id }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="stop" name="cmd" value="lock">Khóa máy ngay</button>
-    <button class="quiet" name="cmd" value="unlock">Mở khóa</button>
+    <span class="tag {{ 'no' if child.locked else 'yes' }}">{{ "Máy đang khóa" if child.locked else "Máy đang mở" }}</span>
+    {% if child.locked %}<button name="cmd" value="unlock">Mở khóa</button>{% else %}<button class="stop" name="cmd" value="lock">Khóa máy ngay</button>{% endif %}
     <button class="quiet" name="cmd" value="add_time">Thêm 15 phút</button>
   </form>
+  <p class="muted">Lệnh tới máy của con trong 5 giây.</p>
 </section>
 
 {% if r.alerts %}
@@ -41,7 +40,8 @@
     <div><dt>Số lần bị chặn</dt><dd>{{ r.blocked_week }}</dd></div>
     <div><dt>Yêu cầu đang chờ</dt><dd><a href="/parent/requests?child={{ child.id }}">{{ pending|length }}</a></dd></div>
   </dl>
-  <p style="margin-top:.75rem"><a class="btn quiet" href="/reports/{{ child.id }}/week.csv">Tải báo cáo tuần (CSV)</a></p>
+  <p class="row" style="margin-top:.75rem"><a class="btn quiet" href="/reports/{{ child.id }}/week.csv">Tải báo cáo tuần (CSV)</a>
+    <a class="btn quiet" href="/child?child={{ child.id }}">Xem màn hình của con</a></p>
 </section>
 
 <div class="cols">
@@ -64,13 +64,8 @@
       <li>Chưa có dữ liệu.</li>
       {% endfor %}
     </ol>
-    <p class="muted" style="margin-top:.75rem">Chỉ ghi tên miền, không ghi địa chỉ trang hay nội dung con xem.</p>
+    <p class="muted" style="margin-top:.75rem">Chỉ ghi tên miền, không ghi nội dung con xem.</p>
   </section>
 </div>
 
-<section>
-  <h2>Con nhìn thấy gì</h2>
-  <p>{{ child.name }} xem được đúng các số liệu này và nhật ký thay đổi luật của bạn, bằng lời dễ hiểu hơn.</p>
-  <a class="btn quiet" href="/child?child={{ child.id }}">Mở màn hình của con</a>
-</section>
 {% endblock %}

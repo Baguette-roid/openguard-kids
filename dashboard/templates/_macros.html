@@ -5,16 +5,28 @@
 <div class="ruler{% if used >= quota %} full{% endif %}" role="img"
      aria-label="Đã dùng {{ used }} trên {{ quota }} phút"
      style="--used:{{ used }};--quota:{{ safe_quota }};--ticks:{{ [(safe_quota / 10)|round(0, 'ceil')|int, 1]|max }}"><i></i></div>
-<div class="ruler-ends"><span>0</span><span>mỗi vạch là 10 phút</span><span>{{ quota }} phút</span></div>
+<div class="ruler-ends"><span>0</span><span>mỗi vạch 10 phút</span><span>{{ quota }} phút</span></div>
 {% endmacro %}
 
+{# Hình nét đơn, tự vẽ (không tải bộ icon ngoài). Không có nhóm thì ứng dụng hiện ô cửa sổ, trang web hiện quả địa cầu. #}
 {% macro icon(group) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if group == "education" %}<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/>
 {% elif group == "games" %}<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.500h3M16 11.500h.01M18.500 13.500h.01"/>
 {% elif group == "entertainment" %}<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M10 8.500v5l4.500-2.500zM8 21h8"/>
 {% elif group == "social" %}<path d="M4 5h16v11H9l-5 4z"/>
+{% elif group == "app" %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.500h.01M10 6.500h.01"/>
+{% elif group == "today" %}<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2.500M9 2h6"/>
+{% elif group == "privacy" %}<path d="M12 3l8 3v6c0 4.500-3.500 8-8 9-4.500-1-8-4.500-8-9V6z"/><path d="M9 12l2 2 4-4"/>
+{% elif group == "log" %}<path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>
+{% elif group == "yes" %}<circle cx="12" cy="12" r="9"/><path d="M8 12.500l2.500 2.500L16 9.500"/>
+{% elif group == "no" %}<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>
+{% elif group == "phone" %}<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>
 {% else %}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>
 {% endif %}
 </svg>
+{% endmacro %}
+
+{% macro help() %}
+<p class="help">{{ icon("phone") }}<span>Cần người lớn giúp? Gọi <a href="tel:111">111</a>, miễn phí. Số này không bao giờ bị chặn.</span></p>
 {% endmacro %}

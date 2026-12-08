@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 from .config import COOKIE_SECURE, SESSION_HOURS
 from .db import get_db
 from .models import AuditLog, Child, Device, WebSession, now
-from .security import new_secret, token_hash
+from .security import RateLimiter, new_secret, token_hash
 
 COOKIE = "ogk_session"
+device_limit = RateLimiter(120, 60)  # agent gọi ~vài lần/phút; token bị lộ không spam được /events, /heartbeat
 
 
 class LoginRequired(Exception):
@@ -35,6 +36,8 @@ def current_device(authorization: str = Header(""), db: Session = Depends(get_db
     device = device_by_token(db, authorization.removeprefix("Bearer ").strip())
     if not device:
         raise HTTPException(401, "Token không hợp lệ hoặc đã hết hạn")
+    if not device_limit.hit(str(device.id)):
+        raise HTTPException(429, "Thiết bị gửi quá nhiều yêu cầu, đợi 1 phút")
     return device
 
 

@@ -127,7 +127,7 @@ def test_report_and_csv(client, csrf, auth):
     assert r["used_today_min"] == 35 and r["blocks_today"][0]["subject"] == "mangxahoi.example"
     csv = client.get("/reports/1/week.csv").text
     assert "scratch.exe,30" in csv
-    assert "scratch.exe" in client.get("/child").text  # NT5: trẻ thấy cùng dữ liệu
+    assert "Scratch" in client.get("/child").text  # NT5: trẻ thấy cùng dữ liệu (tên thân thiện, bỏ .exe)
 
 
 def test_wipe_all_child_data(client, csrf, auth):

@@ -1,4 +1,6 @@
 """Trang HTML cho phụ huynh, trẻ và admin (Jinja2). Mọi dữ liệu lọc theo phiên đăng nhập (chống IDOR)."""
+from datetime import timezone
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -6,6 +8,7 @@ from sqlalchemy.orm import Session
 from shared.constants import ALWAYS_ALLOW_DOMAINS
 
 from .. import labels
+from ..config import TZ
 from ..db import get_db
 from ..deps import any_session, owned_child, parent_session, web_session
 from ..models import Child, ChildRequest, Device, PairingCode, Parent, WebSession, now
@@ -18,12 +21,16 @@ from .reports import build_report
 router = APIRouter(include_in_schema=False)
 
 
+def _local(dt) -> str:
+    return dt.replace(tzinfo=timezone.utc).astimezone(TZ).strftime("%d/%m %H:%M")  # CSDL lưu UTC không kèm múi giờ
+
+
 def _requests(db: Session, child: Child) -> tuple[list[dict], list[dict]]:
     rows = (db.query(ChildRequest).filter_by(child_id=child.id)
             .order_by(ChildRequest.id.desc()).limit(50).all())
     items = [dict(id=r.id, child=child.name, kind=labels.KIND_NAMES[r.kind], subject=r.subject, note=r.note,
                   status=r.status, result=labels.STATUS_NAMES[r.status], reply=r.reply,
-                  at=r.created_at.strftime("%d/%m %H:%M")) for r in rows]
+                  at=_local(r.created_at)) for r in rows]
     return [i for i in items if i["status"] == "pending"], [i for i in items if i["status"] != "pending"]
 
 
@@ -97,7 +104,7 @@ def _devices(db: Session, child: Child) -> dict:
     latest = latest_policy(db, child).version
     devs = [dict(id=d.id, hostname=d.hostname, policy_version=d.policy_version, latest=latest,
                  online=bool(d.last_seen and (now() - d.last_seen).total_seconds() < 180),
-                 last_seen=d.last_seen.strftime("%d/%m %H:%M UTC") if d.last_seen else "chưa liên lạc")
+                 last_seen=_local(d.last_seen) if d.last_seen else "chưa liên lạc")
             for d in db.query(Device).filter_by(child_id=child.id, revoked=False).order_by(Device.id)]
     pc = (db.query(PairingCode).filter(PairingCode.child_id == child.id, PairingCode.used.is_(False),
                                        PairingCode.expires_at > now())

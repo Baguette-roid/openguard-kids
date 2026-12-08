@@ -2,7 +2,7 @@
 {% block title %}Luật cho {{ child.name }} | OpenGuard Kids{% endblock %}
 {% block content %}
 <h1>Luật cho {{ child.name }}</h1>
-<p class="muted">Phiên bản luật {{ p.version }}. Mỗi lần lưu, luật mới tới máy của con trong vòng 60 giây và được ghi vào nhật ký mà con cũng xem được.</p>
+<p class="muted">Luật mới tới máy của con trong 60 giây sau khi lưu. Con cũng thấy thay đổi trong nhật ký.</p>
 
 <form method="post" action="/policy/{{ child.id }}/form">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -11,9 +11,9 @@
   <div class="row">
     <div><label for="qd">Ngày thường (phút)</label><input id="qd" name="quota_weekday_min" type="number" min="0" max="1440" step="5" value="{{ p.quota_weekday_min }}"></div>
     <div><label for="qe">Cuối tuần (phút)</label><input id="qe" name="quota_weekend_min" type="number" min="0" max="1440" step="5" value="{{ p.quota_weekend_min }}"></div>
-    <div><label for="og">Dự phòng ngoại tuyến (ngày)</label><input id="og" name="offline_grace_days" type="number" min="1" max="30" value="{{ p.offline_grace_days }}"></div>
+    <div><label for="og">Mất mạng: giữ luật (ngày)</label><input id="og" name="offline_grace_days" type="number" min="1" max="30" value="{{ p.offline_grace_days }}"></div>
   </div>
-  <h3>Ngân sách theo nhóm ứng dụng (phút/ngày, để trống nếu không giới hạn)</h3>
+  <h3>Giới hạn riêng (phút/ngày, để trống là không giới hạn)</h3>
   <div class="row">
     <div><label for="bg-games">Trò chơi</label><input id="bg-games" name="budget-games" type="number" min="0" max="1440" value="{{ p.group_budgets_min.get('games', '') }}"></div>
     <div><label for="bg-entertainment">Giải trí</label><input id="bg-entertainment" name="budget-entertainment" type="number" min="0" max="1440" value="{{ p.group_budgets_min.get('entertainment', '') }}"></div>
@@ -23,7 +23,7 @@
 
 <section>
   <h2>Lịch tuần</h2>
-  <p>Chạm vào ô để đổi. Trên máy tính có thể giữ chuột và kéo để tô nhiều ô. Mỗi ô là 30 phút.</p>
+  <p>Chạm ô để đổi, mỗi ô 30 phút. Trên máy tính có thể kéo chuột để tô nhiều ô.</p>
   <p class="legend"><span><i class="on"></i>Được dùng máy</span><span><i></i>Máy khóa</span></p>
   <div class="sched" id="sched">
     <span class="d"><span class="sr">Giờ</span></span>
@@ -38,17 +38,16 @@
 
 <section>
   <h2>Nhóm nội dung</h2>
-  <p>Mặc định cho trẻ 6–11 tuổi chặn Mạng xã hội và Không phù hợp lứa tuổi. Tên miền được xếp nhóm theo bảng phân loại đi kèm sản phẩm.</p>
-  {% for key, label in L.CATEGORIES %}
+    {% for key, label in L.CATEGORIES %}
   <div class="field">
     <label for="cat-{{ key }}">{{ label }}</label>
     <select id="cat-{{ key }}" name="cat-{{ key }}">
       <option value="allow"{% if p.category_actions.get(key, "allow") == "allow" %} selected{% endif %}>Cho phép</option>
-      <option value="block"{% if p.category_actions.get(key) == "block" %} selected{% endif %}>Chặn và giải thích lý do cho con</option>
+      <option value="block"{% if p.category_actions.get(key) == "block" %} selected{% endif %}>Chặn (con thấy lý do)</option>
     </select>
   </div>
   {% endfor %}
-  <label class="check"><input type="checkbox" name="safesearch"{% if p.safesearch %} checked{% endif %}> Bật tìm kiếm an toàn (SafeSearch) trên Google, Bing, YouTube</label>
+  <label class="check"><input type="checkbox" name="safesearch"{% if p.safesearch %} checked{% endif %}> Tìm kiếm an toàn trên Google, Bing, YouTube</label>
 </section>
 
 <section>
@@ -58,29 +57,35 @@
     <div class="field"><label for="ad">Luôn cho phép</label><textarea id="ad" name="allowed_domains" spellcheck="false">{{ p.allowed_domains|join("\n") }}</textarea></div>
   </div>
   <h3>Không bao giờ bị chặn</h3>
-  <p>Cổng thông tin trường học, Tổng đài quốc gia bảo vệ trẻ em 111 và dịch vụ khẩn cấp luôn truy cập được, kể cả khi máy hết giờ. Danh sách này không sửa được: {{ always_allow|join(", ") }}.</p>
+  <p>Trang trường học, tổng đài 111 và cứu hộ khẩn cấp luôn vào được, kể cả khi hết giờ: {{ always_allow|join(", ") }}.</p>
 </section>
 
 <section>
   <h2>Kiểm soát ứng dụng</h2>
   <div class="field">
-    <label for="am">Chế độ lọc ứng dụng</label>
+    <label for="am">Cách lọc</label>
     <select id="am" name="app_mode">
-      <option value="allow"{% if p.app_mode == "allow" %} selected{% endif %}>Danh sách chặn (mặc định cho phép, chặn ứng dụng liệt kê)</option>
-      <option value="block"{% if p.app_mode == "block" %} selected{% endif %}>Danh sách cho phép (chỉ cho phép ứng dụng liệt kê)</option>
+      <option value="allow"{% if p.app_mode == "allow" %} selected{% endif %}>Chặn các ứng dụng dưới đây</option>
+      <option value="block"{% if p.app_mode == "block" %} selected{% endif %}>Chỉ cho dùng các ứng dụng dưới đây</option>
     </select>
   </div>
-  <p>Ứng dụng được nhận diện bằng mã băm SHA-256 của tệp chạy, nên đổi tên tệp vẫn bị nhận diện.</p>
+  {% if p.app_rules %}<p class="muted">Bỏ chọn rồi lưu để gỡ khỏi danh sách.</p>{% endif %}
   <ul class="items">
     {% for a in p.app_rules %}
-    <li><label class="check"><input type="checkbox" name="keep_app" value="{{ a.name }}" checked> <span><b>{{ a.name }}</b> <small>{% if a.group %}[{{ a.group }}] {% endif %}{% if a.sha256 %}mã băm {{ a.sha256[:12] }}…{% else %}chưa có mã băm, chỉ khớp theo tên{% endif %}. Bỏ chọn để gỡ khỏi danh sách.</small></span></label></li>
+    <li><label class="check"><input type="checkbox" name="keep_app" value="{{ a.name }}" checked> <span><b>{{ a.name }}</b>{% if a.group %} <small>{{ a.group }}</small>{% endif %}</span></label></li>
     {% endfor %}
   </ul>
   <div class="row" style="margin-top:1rem">
-    <div class="field"><label for="na">Thêm ứng dụng (tên tệp chạy)</label><input id="na" name="new_app" type="text" placeholder="ví dụ: game.exe" autocomplete="off" maxlength="128"></div>
-    <div class="field"><label for="ns">Mã băm SHA-256 (không bắt buộc)</label><input id="ns" name="new_sha" type="text" autocomplete="off" spellcheck="false" pattern="[0-9a-fA-F]{64}"></div>
-    <div class="field"><label for="ng">Nhóm (tuỳ chọn)</label><input id="ng" name="new_app_group" type="text" placeholder="games" autocomplete="off" maxlength="64"></div>
+    <div class="field"><label for="na">Thêm ứng dụng</label><input id="na" name="new_app" type="text" placeholder="ví dụ: game.exe" autocomplete="off" maxlength="128"></div>
   </div>
+  <details>
+    <summary>Nâng cao</summary>
+    <p class="muted">Mã băm SHA-256 giúp nhận ra ứng dụng kể cả khi con đổi tên tệp.</p>
+    <div class="row">
+      <div class="field"><label for="ns">Mã băm SHA-256</label><input id="ns" name="new_sha" type="text" autocomplete="off" spellcheck="false" pattern="[0-9a-fA-F]{64}"></div>
+      <div class="field"><label for="ng">Nhóm</label><input id="ng" name="new_app_group" type="text" placeholder="games" autocomplete="off" maxlength="64"></div>
+    </div>
+  </details>
 </section>
 
 <div class="savebar"><span class="muted">Thay đổi chỉ có hiệu lực sau khi lưu.</span><button>Lưu luật</button></div>

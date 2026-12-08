@@ -1,70 +1,71 @@
 {% extends "child/_base.html" %}
 {% block title %}Hôm nay của {{ child.name }} | OpenGuard Kids{% endblock %}
 {% block content %}
+{% set asked = pending|selectattr("kind", "eq", L.KIND_NAMES.more_time)|list %}
 <section>
   <h1>Chào {{ child.name }}!</h1>
   {% if left_min %}
-  <p class="big">{{ left_min }} phút <small>là thời gian em còn dùng máy hôm nay</small></p>
+  <p class="big">Còn {{ left_min }} phút</p>
   {% else %}
-  <p class="big">Hết giờ rồi <small>Mai em lại có {{ child.quota_min }} phút nhé.</small></p>
+  <p class="big">Hết giờ rồi</p>
+  <p>Mai em có {{ child.quota_min }} phút.</p>
   {% endif %}
   {{ m.ruler(child.used_min, child.quota_min) }}
-  <form method="post" action="/child/requests" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf }}">
+
+  <h2 class="ask">Xin thêm giờ</h2>
+  {% if asked %}
+  <p class="waiting"><span class="tag">Đang chờ</span> Em đã xin rồi. Đợi bố mẹ trả lời nhé.</p>
+  {% else %}
+  <form class="choices" method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="more_time">
-    <div class="field"><label for="why">Em cần thêm giờ để làm gì?</label>
-      <select id="why" name="note"><option>Làm nốt bài tập</option><option>Xem nốt video đang xem</option><option>Lý do khác, em sẽ nói với bố mẹ</option></select></div>
-    <button>Xin thêm giờ</button>
+    <button class="quiet" name="note" value="Làm nốt bài tập">{{ m.icon("education") }}Làm bài tập</button>
+    <button class="quiet" name="note" value="Xem nốt video đang xem">{{ m.icon("entertainment") }}Xem nốt video</button>
+    <button class="quiet" name="note" value="Lý do khác, em sẽ nói với bố mẹ">{{ m.icon("social") }}Lý do khác</button>
   </form>
+  {% endif %}
 </section>
 
 <section>
-  <h2>Hôm nay em đã dùng gì</h2>
+  <h2>Em đã dùng</h2>
   <ul class="used">
     {% for a in r.apps_today %}
-    <li>{{ m.icon(a.group) }}<span>{{ a.name }}</span><b>{{ a.value }} phút</b></li>
-    {% else %}
-    <li>Hôm nay em chưa dùng ứng dụng nào.</li>
+    <li>{{ m.icon(a.group or "app") }}<span>{{ a.name|app }}</span><b>{{ a.value }} phút</b></li>
     {% endfor %}
-  </ul>
-</section>
-
-<section>
-  <h2>Trang web em đã vào</h2>
-  <ul class="used">
     {% for d in r.domains_today %}
-    <li>{{ m.icon(d.group) }}<span>{{ d.name }}<br><small>{{ L.CATEGORY_NAMES[d.group] }}</small></span><b>{{ d.value }} lần</b></li>
-    {% else %}
-    <li>Hôm nay em chưa vào trang web nào.</li>
+    <li>{{ m.icon(d.group) }}<span>{{ d.name }}</span><b>{{ d.value }} lần</b></li>
     {% endfor %}
+    {% if not r.apps_today and not r.domains_today %}<li>Hôm nay em chưa dùng máy.</li>{% endif %}
   </ul>
-  <p class="muted">Ứng dụng chỉ ghi tên trang, không ghi em đã xem gì trong trang.</p>
 </section>
 
+{% if r.blocks_today %}
 <section>
-  <h2>Hôm nay có {{ r.blocks_today|length }} lần bị chặn</h2>
+  <h2>Bị chặn hôm nay</h2>
   <ul class="items">
     {% for b in r.blocks_today %}
     <li>
       <h3>{{ b.subject }} <small>lúc {{ b.at }}</small></h3>
-      <p>{{ b.reason }} Luật này do {{ r.rule_author|lower }} đặt.</p>
+      <p>{{ b.reason }} {{ r.rule_author }} đặt luật này.</p>
       <form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock"><button class="quiet" name="subject" value="{{ b.subject }}">Em nghĩ bị chặn nhầm</button></form>
     </li>
     {% endfor %}
   </ul>
 </section>
+{% endif %}
 
+{% if pending or done %}
 <section>
-  <h2>Bố mẹ đã trả lời em</h2>
+  <h2>Em đã xin</h2>
   <ul class="items">
     {% for q in pending %}
-    <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p>Em đã gửi lúc {{ q.at }}. Bố mẹ sẽ trả lời em.</p></li>
+    <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p class="muted">Gửi lúc {{ q.at }}</p></li>
     {% endfor %}
     {% for q in done %}
     <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag {{ 'yes' if q.status == 'granted' else 'no' }}">{{ q.result }}</span></h3>{% if q.reply %}<p>“{{ q.reply }}”</p>{% endif %}</li>
-    {% else %}{% if not pending %}<li>Em chưa gửi yêu cầu nào.</li>{% endif %}
     {% endfor %}
   </ul>
 </section>
+{% endif %}
 
-<p class="help">Em cần người lớn giúp ngay? Gọi <a href="tel:111">111</a>, tổng đài bảo vệ trẻ em, miễn phí. Máy không bao giờ chặn cuộc gọi này.</p>
+{{ m.help() }}
 {% endblock %}

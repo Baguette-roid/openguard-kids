@@ -4,16 +4,16 @@
 {% block body_class %}solo kid{% endblock %}
 {% block content %}
 <svg class="stopmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
-<h1>Trang này đang được tạm chặn</h1>
+<h1>Trang này đang bị chặn</h1>
 <section>
-  <p><b>{{ subject }}</b></p>
+  <p class="subject">{{ subject }}</p>
   <p>{{ reason }}</p>
-  <p>Luật này do {{ author|lower }} đặt. Mạng của em vẫn bình thường, không có gì bị hỏng.</p>
+  <p class="muted">{{ author }} đặt luật này. Mạng vẫn bình thường, không hỏng gì cả.</p>
   <form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock">
-    <button name="subject" value="{{ subject }}">Em nghĩ trang này bị chặn nhầm</button>
+    <button name="subject" value="{{ subject }}">Em nghĩ bị chặn nhầm</button>
   </form>
-  <p style="margin-top:1rem"><a class="btn quiet" href="/child?child={{ child.id }}">Xem hôm nay em đã dùng gì</a></p>
+  <p class="after"><a class="btn quiet" href="/child?child={{ child.id }}">Về trang Hôm nay</a></p>
 </section>
-<p class="help">Em cần người lớn giúp ngay? Gọi <a href="tel:111">111</a>, tổng đài bảo vệ trẻ em, miễn phí.</p>
+{{ m.help() }}
 {% endblock %}

@@ -13,6 +13,7 @@ from ..templating import templates
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 login_limit = RateLimiter(20, 900)  # 20 lần / 15 phút / IP, chặn dò mật khẩu trên nhiều tài khoản
+pw_change_limit = RateLimiter(5, 900)  # 5 lần / 15 phút / tài khoản, chặn dò mật khẩu cũ bằng phiên bị lộ
 MAX_FAILS, LOCK_MIN = 5, 15
 
 
@@ -58,6 +59,8 @@ def change_password(request: Request, old_password: str = Form(), new_password: 
                     s: WebSession = Depends(any_session), _=Depends(check_csrf), db: Session = Depends(get_db)):
     if s.role not in ("parent", "admin") or not s.parent_id:
         raise HTTPException(403, "Không có quyền")
+    if not pw_change_limit.hit(str(s.parent_id)):
+        raise HTTPException(429, "Thử đổi mật khẩu quá nhiều lần, đợi 15 phút")
     p = db.get(Parent, s.parent_id)
     if not p or not verify_password(old_password, p.pw_hash):
         raise HTTPException(400, "Mật khẩu hiện tại không đúng")

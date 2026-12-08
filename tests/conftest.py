@@ -15,6 +15,7 @@ from app.models import Child, Device, Parent
 from app.routers.enroll import issue_tokens
 from app.security import hash_password
 from app.routers import auth as auth_router
+from app.deps import device_limit
 
 PW = "MatKhauDai123"
 
@@ -24,6 +25,8 @@ def client():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     auth_router.login_limit.hits.clear()
+    auth_router.pw_change_limit.hits.clear()
+    device_limit.hits.clear()
     with SessionLocal() as db:
         p = Parent(email="p@x.vn", pw_hash=hash_password(PW), display_name="Mẹ")
         p.children = [Child(name="Na", birth_year=2016)]

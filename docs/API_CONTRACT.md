@@ -12,6 +12,8 @@ Chốt ngày 2026-11-24 (task 0.3). Đổi `shared/schemas.py` thì sửa file n
 
 Vai trò: `parent` (chỉ thấy con của mình, kiểm tra trong câu truy vấn), `child-view` (chỉ thấy đúng một trẻ, không thấy IP/email trong nhật ký), `admin` (chỉ tạo tài khoản phụ huynh, không xem dữ liệu trẻ). Truy cập con của người khác trả 404.
 
+Giới hạn chung: body lớn hơn 1 MB trả 413. Mỗi thiết bị tối đa 120 yêu cầu/phút cho mọi endpoint dùng Bearer (quá thì 429, agent chuyển chế độ offline và gửi lại sau). `/auth/change-password` tối đa 5 lần/15 phút/tài khoản (429).
+
 ## Agent ↔ Server
 
 | Method | Đường dẫn | Vào | Ra | Ghi chú |

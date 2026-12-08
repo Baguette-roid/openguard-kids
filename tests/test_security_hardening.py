@@ -133,3 +133,21 @@ def test_ws_rejects_invalid_token_with_4401(client):
             assert False, "Phải đóng WS với mã 4401"
     except WebSocketDisconnect as exc:
         assert exc.code == 4401
+
+
+def test_body_too_large_rejected(client, auth):
+    r = client.post("/events", content=b"x" * (1024 * 1024 + 1),
+                    headers={**auth, "content-type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_device_rate_limit(client, auth):
+    codes = [client.get("/requests", headers=auth).status_code for _ in range(121)]
+    assert codes[:120] == [200] * 120 and codes[120] == 429
+
+
+def test_change_password_rate_limited(client):
+    csrf_token = login(client)
+    codes = [client.post("/auth/change-password", data={"old_password": "sai-mat-khau-123",
+             "new_password": "MatKhauMoiRatManh123", "csrf": csrf_token}).status_code for _ in range(6)]
+    assert codes[:5] == [400] * 5 and codes[5] == 429

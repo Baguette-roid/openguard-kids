@@ -55,3 +55,26 @@ def test_policy_rejects_bad_schedule():
     import pytest
     with pytest.raises(ValueError):
         Policy(version=1, child_id="1", schedule=[[True] * 47] * 7)
+
+
+def test_migrations_match_models():
+    """`alembic upgrade head` phải tạo đúng các cột của models.py (seed từng hỏng vì thiếu cột)."""
+    from alembic import command
+    from alembic.autogenerate import compare_metadata
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from sqlalchemy import text
+
+    from app.db import Base, engine
+    Base.metadata.drop_all(engine)
+    with engine.begin() as c:
+        c.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    command.upgrade(Config("server/alembic.ini"), "head")
+    with engine.connect() as c:
+        diff = compare_metadata(MigrationContext.configure(c), Base.metadata)
+    assert [d for d in diff if d[0] in ("add_column", "add_table", "remove_column")] == []
+
+
+def test_app_name_for_kids():
+    from app.labels import app_name
+    assert app_name("scratch.exe") == "Scratch" and app_name("winword.exe") == "Word"

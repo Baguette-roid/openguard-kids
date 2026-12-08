@@ -3,7 +3,7 @@
 {% block content %}
 <section>
   <h1>Nhật ký thay đổi luật</h1>
-  <p>Mọi thay đổi đều được ghi lại và không sửa được. {{ child.name }} cũng xem được nhật ký này, trừ địa chỉ IP.</p>
+  <p>Ghi lại mọi thay đổi, không sửa được. {{ child.name }} cũng xem được (trừ địa chỉ IP).</p>
   <ol class="items">
     {% for a in audit %}
     <li>

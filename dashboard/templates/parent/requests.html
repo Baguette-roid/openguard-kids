@@ -3,14 +3,14 @@
 {% block content %}
 <section>
   <h1>Yêu cầu đang chờ</h1>
-  <p>Con luôn nhận được câu trả lời của bạn, kể cả khi bạn từ chối.</p>
+  <p>Con luôn thấy câu trả lời, kể cả khi bạn từ chối.</p>
   <ul class="items">
     {% for r in pending %}
     <li>
       <h3>{{ r.child }}: {{ r.kind }}{% if r.subject %} ({{ r.subject }}){% endif %}</h3>
       <p>{% if r.note %}“{{ r.note }}” {% endif %}<small>{{ r.at }}</small></p>
       <form method="post" action="/requests/{{ r.id }}/decide"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <div class="field"><label for="reply-{{ r.id }}">Lời nhắn cho con (không bắt buộc)</label><input id="reply-{{ r.id }}" name="reply" type="text" maxlength="200"></div>
+        <div class="field"><label for="reply-{{ r.id }}">Nhắn con (tùy chọn)</label><input id="reply-{{ r.id }}" name="reply" type="text" maxlength="200"></div>
         <div class="row">
           <button name="decision" value="grant">{% if r.subject %}Mở trang này{% else %}Cho thêm 15 phút{% endif %}</button>
           <button class="quiet" name="decision" value="deny">Từ chối</button>

@@ -4,13 +4,12 @@
 {% block shell %}
 <header class="top">
   <a class="brand" href="/child?child={{ child.id }}">OpenGuard Kids</a>
-  <span>Màn hình của {{ child.name }}</span>
-  {% if role == "parent" %}<a href="/parent?child={{ child.id }}">Về trang phụ huynh</a>{% else %}<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Đăng xuất</button></form>{% endif %}
+  {% if role == "parent" %}<a class="toplink" href="/parent?child={{ child.id }}">Về trang phụ huynh</a>{% else %}<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="toplink">Đăng xuất</button></form>{% endif %}
 </header>
 <nav class="tabs" aria-label="Mục chính">
-  {% for key, href, label in [("today", "/child", "Hôm nay"), ("privacy", "/child/privacy", "Ứng dụng ghi gì"),
-                              ("log", "/child/log", "Luật bố mẹ đổi")] %}
-  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% for key, href, label in [("today", "/child", "Hôm nay"), ("privacy", "/child/privacy", "Máy ghi gì"),
+                              ("log", "/child/log", "Luật mới")] %}
+  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ m.icon(key) }}{{ label }}</a>
   {% endfor %}
 </nav>
 {% endblock %}

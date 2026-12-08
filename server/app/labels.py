@@ -12,6 +12,15 @@ STATUS_NAMES = {"pending": "Đang chờ", "granted": "Đồng ý", "denied": "T�
 COMMAND_NAMES = {"lock": "Khóa máy ngay", "unlock": "Mở khóa", "add_time": "Thêm 15 phút",
                  "wipe": "Xóa bộ nhớ trên máy của con"}
 
+APP_NAMES = {"winword": "Word", "excel": "Excel", "powerpnt": "PowerPoint", "mspaint": "Paint",
+             "msedge": "Edge", "explorer": "Thư mục", "notepad": "Notepad"}
+
+
+def app_name(exe: str) -> str:
+    """scratch.exe -> Scratch, winword.exe -> Word (màn hình của trẻ không hiện đuôi .exe)."""
+    stem = exe.removesuffix(".exe").removesuffix(".EXE")
+    return APP_NAMES.get(stem.lower(), stem[:1].upper() + stem[1:])
+
 
 def slot_ranges(day: list[bool]) -> str:
     """[False, True, True, ...] -> "00:30–01:30, ..." (mỗi ô 30 phút)."""
