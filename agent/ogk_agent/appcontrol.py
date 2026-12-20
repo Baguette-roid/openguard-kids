@@ -12,8 +12,8 @@ from shared.schemas import Action, AppRule, EventType, Policy
 
 Emit = Callable[[EventType, str, int], None]
 
-# shortcut: danh sách tối thiểu tiến trình vỏ Windows không bao giờ bị kết thúc ở chế độ danh sách cho phép;
-# mở rộng khi gặp thành phần hệ thống khác hiện cửa sổ trước (vd. hộp thoại UAC, IME bên thứ ba).
+# Tiến trình vỏ Windows không bao giờ bị kết thúc ở chế độ danh sách cho phép.
+# Chưa đủ: hộp thoại UAC, IME bên thứ ba cũng có thể hiện cửa sổ trước.
 SHELL_ALLOW = frozenset({
     "explorer.exe", "searchhost.exe", "searchapp.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe",
     "lockapp.exe", "logonui.exe", "applicationframehost.exe", "textinputhost.exe", "taskmgr.exe",
@@ -99,7 +99,7 @@ class AppControl:
             return None
         author = policy.rule_author or "phụ huynh"
         if policy.app_mode == Action.allow:
-            # Luật có group là luật ngân sách nhóm (A10), không phải luật chặn.
+            # Luật có group là luật ngân sách nhóm, không phải luật chặn.
             rule = match_rule(name, exe, [r for r in policy.app_rules if not r.group])
             return f"Ứng dụng {name} bị chặn theo luật “{rule.name}” do {author} đặt." if rule else None
         if match_rule(name, exe, policy.app_rules):
@@ -153,6 +153,6 @@ class AppControl:
             self.current = None
 
     def foreground_group(self, policy: Policy) -> str | None:
-        """Nhóm ngân sách (A10) của app đang ở cửa sổ trước."""
+        """Nhóm ngân sách của app đang ở cửa sổ trước."""
         rule = self.current and match_rule(*self.current, policy.app_rules)
         return rule.group if rule else None

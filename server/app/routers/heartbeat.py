@@ -28,7 +28,7 @@ def heartbeat(hb: Heartbeat, device: Device = Depends(current_device), db: Sessi
         c.delivered = True
     db.commit()
     return HeartbeatReply(
-        server_ts=int(time.time()),  # agent đối chiếu để phát hiện chỉnh đồng hồ (A4)
+        server_ts=int(time.time()),  # agent đối chiếu để phát hiện chỉnh đồng hồ
         policy_version=latest,
         commands=[Command(id=c.id, kind=c.kind, minutes=c.minutes) for c in pending],
     )

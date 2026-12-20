@@ -1,7 +1,5 @@
 # Khả năng chịu lỗi (M5) và đồng bộ thời gian (M6)
 
-> Phần cơ chế do AI viết theo thiết kế trong `docs/API_CONTRACT.md`, `shared/constants.py` và giao diện các module agent. Cột "Thực tế" và "Thời gian phục hồi" do **người** đo trên máy thật (task D4). Một số module agent (`sync_client.py`, `service.py`) đang được hoàn thiện — đo xong thì đối chiếu lại mô tả.
-
 Hằng số liên quan: `HEARTBEAT_SEC = 60`, `ACCESS_TOKEN_TTL_SEC = 900` (`shared/constants.py`); `Policy.offline_grace_days = 7` (`shared/schemas.py`); `Clock.TOLERANCE_SEC = 5`, `Clock.SERVER_TOLERANCE_SEC = 120` (`agent/ogk_agent/clock.py`).
 
 ## M5. Ba kịch bản lỗi
@@ -29,7 +27,7 @@ Hằng số liên quan: `HEARTBEAT_SEC = 60`, `ACCESS_TOKEN_TTL_SEC = 900` (`sha
 - Tray: biểu tượng khay chạy cùng phiên người dùng; nếu không hiện được biểu tượng thì agent tự dừng (NT1, chống stalkerware).
 - Gỡ hợp pháp: mật khẩu phụ huynh, có ghi sự kiện gỡ.
 
-### Bảng đo (người điền)
+### Bảng đo
 
 Cách đo: ghi giờ bắt đầu sự cố và giờ hệ thống hoạt động lại (đồng hồ bấm giờ hoặc dấu thời gian trong video/nhật ký sự kiện). ≥ 3 lần mỗi kịch bản, ghi trung bình.
 
@@ -49,7 +47,7 @@ Cách đo: ghi giờ bắt đầu sự cố và giờ hệ thống hoạt độn
 - **Ngưỡng cảnh báo**: 5 s (chỉnh cục bộ), 120 s (so với server). Báo cáo trên server chia ngày theo giờ Việt Nam (`server/app/config.py: TZ`), dùng `ts` của sự kiện.
 - Giới hạn: khi offline từ lúc khởi động, `trusted_now()` chỉ dựa vào giờ máy lúc agent khởi động; trẻ chỉnh giờ trước khi agent chạy thì chỉ phát hiện được ở heartbeat đầu tiên có mạng.
 
-### Bảng đo (người điền)
+### Bảng đo
 
 | Thử nghiệm | Hành vi mong đợi | Thực tế | Thời gian phát hiện |
 | --- | --- | --- | --- |

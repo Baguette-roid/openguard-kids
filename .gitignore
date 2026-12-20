@@ -8,10 +8,6 @@ __pycache__/
 certs/
 .pytest_cache/
 
-# Claude AI
-.claude/
-CLAUDE.md
-
 # Agent runtime artifacts
 OpenGuardKids/
 .ogk_cache/

@@ -44,7 +44,7 @@ def idle_sec() -> float:
 
 
 def fg_pid() -> int:
-    """pid của cửa sổ trước; service ở session 0 không tự đọc được (A5)."""
+    """pid của cửa sổ trước; service ở session 0 không tự đọc được."""
     pid = ctypes.c_ulong(0)
     ctypes.windll.user32.GetWindowThreadProcessId(ctypes.windll.user32.GetForegroundWindow(), ctypes.byref(pid))
     return pid.value

@@ -105,7 +105,7 @@ def base_policy(child_id: int, path: str | None) -> dict:
     if path:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     # Không có API đọc chính sách cho phụ huynh dạng JSON, nên mặc định đặt một chính sách mở.
-    # shortcut: ghi đè luật của trẻ đó; chỉ chạy trên trẻ thử nghiệm, hoặc truyền --policy-json.
+    # Ghi đè luật của trẻ đó: chỉ chạy trên trẻ thử nghiệm, hoặc truyền --policy-json.
     return {"version": 0, "child_id": str(child_id), "schedule": [[True] * 48 for _ in range(7)],
             "quota_weekday_min": 600, "quota_weekend_min": 600}
 

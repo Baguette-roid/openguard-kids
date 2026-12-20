@@ -37,7 +37,7 @@ TRAY_TIMEOUT_SEC = 10
 
 
 def effective_policy(policy: Policy, blocked_groups: list[str]) -> Policy:
-    """A10: nhóm hết ngân sách thì app trong nhóm bị chặn như luật thường."""
+    """Nhóm hết ngân sách thì app trong nhóm bị chặn như luật thường."""
     if not blocked_groups:
         return policy
     if policy.app_mode == Action.allow:  # danh sách chặn: bỏ group -> thành luật chặn

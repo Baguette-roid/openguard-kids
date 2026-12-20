@@ -1,4 +1,4 @@
-"""A7–A9: đồng bộ agent ↔ server thật (TestClient làm transport httpx), ghim chứng chỉ, kênh tray, vòng lặp agent."""
+"""Đồng bộ agent ↔ server thật (TestClient làm transport httpx), ghim chứng chỉ, kênh tray, vòng lặp agent."""
 import datetime as dt
 import socket
 import ssl

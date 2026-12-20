@@ -47,7 +47,7 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def body_limit(request: Request, call_next):
-        # shortcut: chỉ xét Content-Length, body chunked không có header này lọt qua; cần thì đặt giới hạn ở reverse proxy
+        # Chỉ xét Content-Length: body chunked lọt qua, muốn chặn hẳn thì giới hạn ở reverse proxy
         if int(request.headers.get("content-length") or 0) > MAX_BODY:
             return PlainTextResponse("Yêu cầu quá lớn", 413)
         return await call_next(request)

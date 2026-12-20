@@ -19,7 +19,7 @@ class Decision:
     reason: str
     remaining_sec: float
     events: list[tuple[EventType, str, int]] = field(default_factory=list)
-    blocked_groups: list[str] = field(default_factory=list)  # A10: nhóm app hết ngân sách (chặn app, không khóa máy)
+    blocked_groups: list[str] = field(default_factory=list)  # nhóm app hết ngân sách (chặn app, không khóa máy)
 
 
 class Limits:

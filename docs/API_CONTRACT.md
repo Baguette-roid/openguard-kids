@@ -1,6 +1,6 @@
 # API Contract (nguồn chân lý: `shared/schemas.py`)
 
-Chốt ngày 2026-11-24 (task 0.3). Đổi `shared/schemas.py` thì sửa file này và ghi vào Nhật ký của `log.md`.
+Chốt ngày 2026-11-24. Đổi `shared/schemas.py` thì sửa file này và ghi vào mục Thay đổi ở cuối.
 
 ## Xác thực
 

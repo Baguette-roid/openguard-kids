@@ -27,7 +27,7 @@ CATEGORY_LABELS = {
     Category.uncategorized: "Chưa phân loại",
 }
 
-# Điểm cuối DNS-over-HTTPS phổ biến: chặn riêng để trình duyệt không vượt qua bộ lọc (N5).
+# Điểm cuối DNS-over-HTTPS phổ biến: chặn riêng để trình duyệt không vượt qua bộ lọc.
 DOH_DOMAINS = (
     "dns.google",
     "dns.google.com",
@@ -44,8 +44,7 @@ DOH_DOMAINS = (
     "chrome.cloudflare-dns.com",
 )
 
-# Hậu tố 2 cấp phổ biến (không dùng thư viện Public Suffix List).
-# shortcut: danh sách tay, thiếu hậu tố hiếm; cần chính xác hơn thì dùng PSL.
+# Hậu tố 2 cấp phổ biến, liệt kê tay nên thiếu hậu tố hiếm (Public Suffix List đầy đủ hơn).
 _TWO_LEVEL_SUFFIXES = {
     f"{sld}.{tld}"
     for tld in ("vn", "uk", "au", "jp", "kr", "cn", "tw", "sg", "nz", "br", "in", "th", "id", "my", "za")

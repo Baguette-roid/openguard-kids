@@ -1,12 +1,12 @@
-"""DNS proxy 127.0.0.1:53 (UDP + TCP) và trang giải thích khi chặn (N1, N4, N5, N6, N7).
+"""DNS proxy 127.0.0.1:53 (UDP + TCP) và trang giải thích khi chặn.
 
 - Chuyển tiếp lên upstream, cache theo TTL; upstream lỗi -> SERVFAIL thật.
 - Chặn: trả A = block_ip (AAAA rỗng) để trình duyệt mở BlockPage, KHÔNG giả lỗi mạng.
-- SafeSearch (N4): Google/Bing/YouTube/DuckDuckGo -> CNAME tới bản an toàn + bản ghi đã phân giải của đích.
-- DoH (N5): NXDOMAIN cho canary use-application-dns.net (Firefox tự tắt DoH) và DOH_DOMAINS.
-- Sự kiện (N7): domain_query / blocked_domain, subject = tên miền cấp hai, 1 sự kiện/miền/loại/60 giây.
+- SafeSearch: Google/Bing/YouTube/DuckDuckGo -> CNAME tới bản an toàn + bản ghi đã phân giải của đích.
+- DoH: NXDOMAIN cho canary use-application-dns.net (Firefox tự tắt DoH) và DOH_DOMAINS.
+- Sự kiện: domain_query / blocked_domain, subject = tên miền cấp hai, 1 sự kiện/miền/loại/60 giây.
 
-Giới hạn đã biết (N6 — nêu rõ, không vá kiểu mã độc):
+Giới hạn đã biết (nêu rõ, không vá kiểu mã độc):
 - Chỉ lọc được khi máy dùng 127.0.0.1 làm DNS. Trẻ có quyền admin đổi DNS card mạng,
   dùng VPN, hay trình duyệt bật DoH/DoT với điểm cuối không có trong DOH_DOMAINS thì vượt được.
   Biện pháp: tài khoản trẻ là Standard user (không đổi được DNS), chính sách trình duyệt
@@ -131,7 +131,7 @@ class DnsProxy(BaseResolver):
         with self._lock:
             hit = self._cache.get(key)
             if hit and hit[0] > now:
-                return hit[1]  # shortcut: TTL trả về không giảm dần theo thời gian trong cache, đủ cho proxy cục bộ
+                return hit[1]  # TTL không giảm dần trong cache, chấp nhận được với proxy cục bộ
         if qtype not in QTYPE.forward:
             ans = DNSRecord(q=DNSQuestion(qname, qtype)).reply()
             ans.header.rcode = RCODE.NOTIMP

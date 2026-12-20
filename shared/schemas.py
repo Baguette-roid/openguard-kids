@@ -27,7 +27,7 @@ class EventType(str, Enum):
     locked = "locked"
     unlock_request = "unlock_request"
     override_granted = "override_granted"
-    clock_tamper = "clock_tamper"  # A4: đồng hồ máy bị chỉnh lệch so với monotonic/server
+    clock_tamper = "clock_tamper"  # đồng hồ máy bị chỉnh lệch so với monotonic/server
     agent_status = "agent_status"  # subject: uninstall | tray_missing | offline_fail_open
 
 

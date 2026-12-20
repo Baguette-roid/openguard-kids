@@ -1,4 +1,4 @@
-# Mô hình mối đe dọa (STRIDE) — tối thiểu 8
+# Mô hình mối đe dọa (STRIDE)
 
 Tài sản: dữ liệu sử dụng của trẻ (siêu dữ liệu 7 trường), tài khoản phụ huynh, chính sách, token thiết bị, khóa `OGK_DATA_KEY`.
 Kẻ tấn công: người ngoài trên mạng LAN/Internet, **chính trẻ** (tài khoản Standard trên máy của mình), người lớn muốn dùng sản phẩm để theo dõi người khác.
@@ -9,12 +9,12 @@ Kẻ tấn công: người ngoài trên mạng LAN/Internet, **chính trẻ** (t
 | 2 | T | Sửa chính sách trên đĩa hoặc trên đường truyền | HMAC-SHA256 theo khóa riêng mỗi thiết bị (`sign_policy`/`verify_policy`, so sánh hằng thời gian); ACL ProgramData chỉ SYSTEM/Administrators ghi; số phiên bản tăng dần | Khóa HMAC nằm cùng máy với agent: người có quyền admin đọc được khóa và tự ký. Trẻ không có admin thì không làm được |
 | 3 | R | Phụ huynh chối đã đổi luật; trẻ chối đã gửi yêu cầu | Audit log mọi thay đổi: ai, lúc nào, IP (mã hóa AES-GCM), giá trị cũ/mới; trẻ xem được (NT5) | Audit nằm cùng DB, admin server sửa được trực tiếp (không có chuỗi băm/ghi một lần). Chấp nhận cho phạm vi lab |
 | 4 | I | IDOR: phụ huynh A đọc dữ liệu con của B; trẻ đọc dữ liệu anh/chị | Điều kiện sở hữu nằm trong câu truy vấn (`deps.owned_child`, join `Child.parent_id` ở `revoke`); `child-view` chỉ thấy `child_id` của mình; admin không xem dữ liệu trẻ | Endpoint mới quên gọi `owned_child` sẽ hở — có test IDOR cho các endpoint hiện có, phải thêm khi thêm endpoint |
-| 5 | D | Spam đăng nhập, dò mã ghép đôi, spam heartbeat/sự kiện | Rate limit theo IP: login 20/15 phút, enroll 10/10 phút; khóa tài khoản 15 phút sau 5 lần sai; lô sự kiện ≤ 500 | Rate limit trong RAM một tiến trình (mất khi khởi động lại, không chia sẻ giữa worker). Heartbeat/events chưa rate limit — chỉ thiết bị có token gọi được. Kẻ xấu có thể cố ý khóa tài khoản phụ huynh 15 phút |
+| 5 | D | Spam đăng nhập, dò mã ghép đôi, spam heartbeat/sự kiện | Rate limit theo IP: login 20/15 phút, enroll 10/10 phút; 120 yêu cầu/phút mỗi thiết bị; đổi mật khẩu 5 lần/15 phút; khóa tài khoản 15 phút sau 5 lần sai; lô sự kiện ≤ 500; body ≤ 1 MB | Rate limit trong RAM một tiến trình (mất khi khởi động lại, không chia sẻ giữa worker). Body chunked không có Content-Length thoát giới hạn 1 MB. Kẻ xấu có thể cố ý khóa tài khoản phụ huynh 15 phút |
 | 6 | E | Trẻ nâng quyền Administrators để gỡ agent, đổi DNS | Tài khoản trẻ là Standard user (hướng dẫn trong README); service chạy LocalSystem; gỡ hợp pháp cần mật khẩu phụ huynh | Nếu phụ huynh cho trẻ dùng tài khoản admin thì mọi biện pháp cục bộ đều vượt được — nêu rõ trong hướng dẫn cài |
 | 7 | — | **Trẻ là kẻ tấn công** (đổi DNS, DoH/DoT, VPN, IP trực tiếp, Safe Mode, boot USB, tài khoản khác, kill tiến trình, chỉnh đồng hồ, đổi tên exe) | Xem bảng M3 trong `docs/BaoCaoKyThuatMang.md`: canary DoH + chặn `DOH_DOMAINS`, SHA-256 exe, đồng hồ đơn điệu + `server_ts`, Service Recovery, Standard user | Truy cập bằng IP trực tiếp, VPN cài sẵn, boot USB/Safe Mode không chặn được bằng DNS proxy (cần WFP/BIOS). Fail-open sau `offline_grace_days`: ngắt mạng ≥ 7 ngày thì hết khóa giờ (vẫn lọc web/app, có sự kiện) |
 | 8 | — | **Lạm dụng làm stalkerware** (cài lên máy người lớn để theo dõi) | Không chế độ ẩn; biểu tượng khay bắt buộc, không hiện được thì agent tự dừng; thông báo khi khởi động; chỉ thu siêu dữ liệu (không URL, tiêu đề, phím gõ, ảnh màn hình); admin server không xem được dữ liệu trẻ; ghép đôi cần xác nhận đồng ý của cha mẹ (ghi audit) | Người có quyền admin trên máy nạn nhân vẫn cài được; khi đó nạn nhân thấy biểu tượng và thông báo — đây là hàng rào chính, không có kiểm tra tuổi |
 | 9 | I | Lộ DB server (sao lưu, đánh cắp tệp SQLite) | AES-GCM cho tên trẻ, ghi chú/phản hồi yêu cầu, IP audit, khóa chính sách thiết bị; khóa chỉ từ biến môi trường `OGK_DATA_KEY`, thiếu thì server không chạy; mật khẩu Argon2id; token chỉ lưu băm | Sự kiện (tên app, tên miền) không mã hóa để còn thống kê được. Khóa nằm trong môi trường tiến trình server |
-| 10 | S | Đánh cắp phiên web / CSRF | Cookie HttpOnly + Secure + SameSite=Lax, hạn 12 giờ, đăng xuất xóa phiên phía server; CSRF token theo phiên cho mọi thao tác ghi (so sánh hằng thời gian); vé child-link dùng một lần, sống 60 giây | Chưa có timeout khi không hoạt động, chưa có header bảo mật (CSP, X-Frame-Options) — xem checklist |
+| 10 | S | Đánh cắp phiên web / CSRF | Cookie HttpOnly + Secure + SameSite=Lax, hạn 12 giờ, đăng xuất xóa phiên phía server; CSRF token theo phiên cho mọi thao tác ghi (so sánh hằng thời gian); vé child-link dùng một lần, sống 60 giây | Chưa có timeout khi không hoạt động. Đã có CSP, X-Frame-Options, HSTS |
 
 ## Quyết định thiết kế đã chốt
 
@@ -23,14 +23,14 @@ Kẻ tấn công: người ngoài trên mạng LAN/Internet, **chính trẻ** (t
 
 ## Checklist OWASP ASVS 4.0 Level 1 (các mục liên quan)
 
-Đánh dấu dựa trên code `server/app/` ngày 2026-11-25. `[x]` đã đạt, `[ ]` chưa, `[~]` một phần.
+Đánh dấu dựa trên code `server/app/` ngày 2026-12-20. `[x]` đã đạt, `[ ]` chưa, `[~]` một phần.
 
 ### V2 Xác thực
 
 - [x] 2.1.1 Mật khẩu ≥ 10 ký tự (đề yêu cầu 10; ASVS là 12) — `security.hash_password`
 - [ ] 2.1.2 Cho phép mật khẩu ≥ 64 ký tự và giới hạn trên tối đa 128 — chưa đặt giới hạn trên (Argon2 chịu được, nhưng chưa có kiểm tra rõ)
 - [ ] 2.1.7 Kiểm tra mật khẩu bị lộ (breached list) — chưa
-- [ ] 2.1.5/2.1.6 Người dùng tự đổi mật khẩu — chưa có chức năng
+- [x] 2.1.5/2.1.6 Người dùng tự đổi mật khẩu — `auth.change_password`
 - [x] 2.2.1 Chống dò mật khẩu: khóa 15 phút sau 5 lần sai + rate limit 20 lần/15 phút/IP — `routers/auth.py`
 - [ ] 2.2.3 Thông báo khi thay đổi thông tin xác thực — chưa
 - [x] 2.4.1 Lưu mật khẩu bằng hàm băm chậm có muối (Argon2id, passlib)
@@ -79,11 +79,11 @@ Kẻ tấn công: người ngoài trên mạng LAN/Internet, **chính trẻ** (t
 - [x] 8.3.2 Người dùng xóa được dữ liệu: "Xóa toàn bộ dữ liệu của con tôi" xóa trên server + phát lệnh xóa bộ đệm agent
 - [x] 8.3.8 Thời hạn lưu 90 ngày, tác vụ xóa tự động hằng ngày — `main.purge_daily`
 - [x] 8.3.x Không gửi dữ liệu cho bên thứ ba: dashboard không dùng CDN/font/analytics ngoài
-- [ ] 8.1.1 Header chống cache cho trang có dữ liệu nhạy cảm (`Cache-Control: no-store`) — chưa
+- [x] 8.1.1 `Cache-Control: no-store` cho mọi trang trừ `/static/` — `main.security_headers`
 
 ### V9 Truyền thông
 
 - [x] 9.1.1 TLS cho mọi kết nối (uvicorn `--ssl-*`, README); Python ≥ 3.10 mặc định chỉ TLS ≥ 1.2
-- [~] 9.1.2/9.2.1 Chứng chỉ: CA tự ký cho lab (`server/make_certs.py`), agent ghim SPKI — phía agent đang hoàn thiện (A7)
-- [ ] 9.1.x HSTS — chưa đặt header `Strict-Transport-Security`
-- [ ] 14.4 (liên quan) Header bảo mật CSP, `X-Frame-Options`/`frame-ancestors`, `X-Content-Type-Options` — chưa có middleware
+- [x] 9.1.2/9.2.1 Chứng chỉ: CA tự ký cho lab (`server/make_certs.py`), agent ghim SPKI — agent từ chối khi pin không khớp (`tests/test_sync.py`)
+- [x] 9.1.x HSTS `Strict-Transport-Security` — `main.security_headers`
+- [x] 14.4 (liên quan) CSP, `X-Frame-Options`/`frame-ancestors`, `X-Content-Type-Options` — `main.security_headers`

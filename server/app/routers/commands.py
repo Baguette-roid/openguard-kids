@@ -13,7 +13,7 @@ from ..labels import COMMAND_NAMES
 from ..models import Child, CommandRow, WebSession
 
 router = APIRouter(tags=["commands"])
-# shortcut: kết nối giữ trong RAM của một tiến trình; nhiều worker thì cần pub/sub (vd Redis).
+# Kết nối giữ trong RAM của một tiến trình: chạy nhiều worker thì cần pub/sub (vd. Redis).
 conns: dict[int, set[WebSocket]] = {}
 
 

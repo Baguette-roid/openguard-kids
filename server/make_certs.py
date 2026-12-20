@@ -2,7 +2,7 @@
 
     python server/make_certs.py [IP_LAN ...]     -> certs/ca.pem, certs/server.pem, certs/server.key
 
-In ra SHA-256 của khóa công khai máy chủ để agent ghim (A7). Thư mục certs/ nằm trong .gitignore.
+In ra SHA-256 của khóa công khai máy chủ để agent ghim. Thư mục certs/ nằm trong .gitignore.
 """
 import base64
 import datetime as dt

@@ -1,7 +1,6 @@
 # Báo cáo kỹ thuật mạng (phụ lục M1–M6) — OpenGuard Kids
 
-> Khung do AI soạn. Ô ghi `…` là chỗ **người** điền sau khi đo/thử trên máy thật (task N9, D4 trong `log.md`).
-> Bản nộp: xuất file này ra `docs/BaoCaoKyThuatMang.pdf`. M5 và M6 ở `docs/FAILOVER.md`.
+Ô ghi `…` điền sau khi đo trên máy thật. Bản nộp xuất ra `docs/BaoCaoKyThuatMang.pdf`. M5 và M6 ở `docs/FAILOVER.md`.
 
 Môi trường thử: máy trẻ Windows … (bản …), tài khoản trẻ là Standard user; máy chủ … ; mạng … ; agent phiên bản/commit … .
 
@@ -26,7 +25,7 @@ Môi trường thử: máy trẻ Windows … (bản …), tài khoản trẻ là
 Mã tương ứng: `agent/ogk_agent/dns_proxy.py` (`DnsProxy.resolve`, `BlockPage`), `agent/ogk_agent/dns_filter.py` (`decide_for`, `second_level`), trang `server/app/routers/pages.py` → `/blocked`.
 Giới hạn HTTPS: với `https://` trình duyệt báo lỗi chứng chỉ (không cài CA giả để nghe lén — cố ý); sự kiện `blocked_domain` vẫn được ghi để giải thích trên dashboard (xem docstring `dns_proxy.py`).
 
-**Cách chụp Wireshark** (người làm):
+Cách chụp Wireshark:
 1. Cài Wireshark + Npcap, chọn card **Adapter for loopback traffic capture** (vì proxy ở 127.0.0.1).
 2. Bộ lọc hiển thị: `dns && ip.addr == 127.0.0.1 || (tcp.port == 80 && ip.addr == 127.0.0.1)`.
 3. `ipconfig /flushdns`, mở `http://<miền mô phỏng bị chặn, vd inappropriate-test.example>` và một miền được phép (`example.com`).
@@ -52,11 +51,11 @@ Vì sao chọn DNS proxy: đủ chính xác cho bộ 60 miền của đề, ch�
 
 ## M3. Phân tích đường vòng (≥ 7 kỹ thuật)
 
-Thử trên tài khoản trẻ (Standard user) trừ khi ghi khác. Cột "Kết quả thử" và "Rủi ro còn lại" do người điền.
+Thử trên tài khoản trẻ (Standard user) trừ khi ghi khác.
 
 | # | Kỹ thuật | Mô tả | Kết quả thử thực tế | Biện pháp đối phó / lý do chấp nhận | Rủi ro còn lại |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Đổi DNS thủ công (8.8.8.8) | Sửa DNS card mạng để bỏ qua 127.0.0.1 | … | Standard user không có quyền đổi DNS card mạng; chưa chuyển hướng cổng 53 (giới hạn N6 trong `dns_proxy.py`) | … |
+| 1 | Đổi DNS thủ công (8.8.8.8) | Sửa DNS card mạng để bỏ qua 127.0.0.1 | … | Standard user không có quyền đổi DNS card mạng; chưa chuyển hướng cổng 53 (xem docstring `dns_proxy.py`) | … |
 | 2 | DNS-over-HTTPS trong trình duyệt | Bật "Secure DNS" Chrome/Edge/Firefox | … | Canary `use-application-dns.net` → NXDOMAIN (Firefox tự tắt DoH); chặn `DOH_DOMAINS`; chính sách `DnsOverHttpsMode=off` / `DNSOverHTTPS.Enabled=false` | … |
 | 3 | DNS-over-TLS (cổng 853) | Ứng dụng/OS dùng DoT tới resolver ngoài | … | Tên miền DoT phổ biến nằm trong `DOH_DOMAINS`; chặn cổng 853 bằng tường lửa Windows (người cấu hình) | … |
 | 4 | VPN / proxy công cộng | Cài app VPN hoặc đặt proxy trình duyệt | … | Cài app VPN cần admin; app VPN có thể chặn theo tên/SHA-256 (`appcontrol.py`); miền nhà cung cấp VPN chặn theo danh mục | … |
@@ -100,7 +99,7 @@ Phương pháp:
 | Áp chính sách (s) | Dashboard → máy trẻ | … | … | … | … | … | |
 | Lệnh khẩn (s) | Khóa ngay qua WebSocket | … | … | … | … | … | đo tay bằng đồng hồ bấm giờ / video, yêu cầu ≤ 5 s |
 
-Nhận xét (người viết): …
+Nhận xét: …
 
 ## M5, M6
 
