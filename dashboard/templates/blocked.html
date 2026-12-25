@@ -1,19 +1,25 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
 {% block title %}Trang này đang được tạm chặn | OpenGuard Kids{% endblock %}
-{% block body_class %}solo kid{% endblock %}
+{% block body_class %}kid {{ sky() }}{% endblock %}
 {% block content %}
-<svg class="stopmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
-<h1>Trang này đang bị chặn</h1>
+{{ m.band("Dừng ở đây nhé. Trang này đang bị chặn.", "alert", gate=true) }}
+<div class="wrap narrow">
 <section>
   <p class="subject">{{ subject }}</p>
   <p>{{ reason }}</p>
   <p class="muted">{{ author }} đặt luật này. Mạng vẫn bình thường, không hỏng gì cả.</p>
+  {% if pending|selectattr("subject", "eq", subject)|list %}
+  <p class="waiting"><span class="tag">Đang chờ</span> Em đã báo bố mẹ rồi. Đợi bố mẹ trả lời nhé.</p>
+  {% else %}
   <form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock">
     <button name="subject" value="{{ subject }}">Em nghĩ bị chặn nhầm</button>
   </form>
+  {% endif %}
   <p class="after"><a class="btn quiet" href="/child?child={{ child.id }}">Về trang Hôm nay</a></p>
 </section>
 {{ m.help() }}
+</div>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

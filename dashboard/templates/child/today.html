@@ -2,40 +2,62 @@
 {% block title %}Hôm nay của {{ child.name }} | OpenGuard Kids{% endblock %}
 {% block content %}
 {% set asked = pending|selectattr("kind", "eq", L.KIND_NAMES.more_time)|list %}
-<section>
+<section class="hero">
+  {% call m.sky_clock(child.used_min, child.quota_min, say=true, closed=child.closed, author=r.rule_author) %}
   <h1>Chào {{ child.name }}!</h1>
-  {% if left_min %}
+  {% if child.closed %}
+  <p class="big">{{ "Máy đang khóa" if child.closed == "parent" else "Máy đang nghỉ" }}</p>
+  {% elif left_min %}
   <p class="big">Còn {{ left_min }} phút</p>
   {% else %}
   <p class="big">Hết giờ rồi</p>
-  <p>Mai em có {{ child.quota_min }} phút.</p>
   {% endif %}
-  {{ m.ruler(child.used_min, child.quota_min) }}
+  {% endcall %}
+</section>
 
-  <h2 class="ask">Xin thêm giờ</h2>
+<div class="wrap">
+{% if child.closed or not left_min %}
+<section>
+  <h2>Mình làm gì tiếp nhỉ?</h2>
+  <ul class="ideas">
+    {% for a, t in ([("bag", "Soạn cặp cho mai"), ("book", "Đọc truyện"), ("bed", "Đi ngủ sớm")] if sky() == "night" else [("ball", "Ra sân chơi"), ("book", "Đọc sách"), ("brush", "Vẽ tranh")]) %}
+    <li>{{ m.art(a) }}{{ t }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="ask">
+  <h2>Xin thêm giờ</h2>
   {% if asked %}
   <p class="waiting"><span class="tag">Đang chờ</span> Em đã xin rồi. Đợi bố mẹ trả lời nhé.</p>
   {% else %}
   <form class="choices" method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="more_time">
-    <button class="quiet" name="note" value="Làm nốt bài tập">{{ m.icon("education") }}Làm bài tập</button>
-    <button class="quiet" name="note" value="Xem nốt video đang xem">{{ m.icon("entertainment") }}Xem nốt video</button>
-    <button class="quiet" name="note" value="Lý do khác, em sẽ nói với bố mẹ">{{ m.icon("social") }}Lý do khác</button>
+    <button class="quiet" name="note" value="Làm nốt bài tập">{{ m.art("book") }}Làm bài tập</button>
+    <button class="quiet" name="note" value="Xem nốt video đang xem">{{ m.art("tv") }}Xem nốt video</button>
+    <button class="quiet" name="note" value="Lý do khác, em sẽ nói với bố mẹ">{{ m.art("chat") }}Lý do khác</button>
   </form>
   {% endif %}
 </section>
 
 <section>
   <h2>Em đã dùng</h2>
-  <ul class="used">
-    {% for a in r.apps_today %}
-    <li>{{ m.icon(a.group or "app") }}<span>{{ a.name|app }}</span><b>{{ a.value }} phút</b></li>
-    {% endfor %}
-    {% for d in r.domains_today %}
-    <li>{{ m.icon(d.group) }}<span>{{ d.name }}</span><b>{{ d.value }} lần</b></li>
-    {% endfor %}
-    {% if not r.apps_today and not r.domains_today %}<li>Hôm nay em chưa dùng máy.</li>{% endif %}
-  </ul>
+  {% if r.apps_today or r.domains_today %}
+  <div class="cols">
+    <ul class="used">
+      {% for a in r.apps_today %}
+      <li class="t-{{ a.name|app_icon }}" style="--v:{{ a.value }};--max:{{ r.apps_today[0].value or 1 }}">{{ m.tile(a.name|app_icon) }}<span>{{ a.name|app }}</span><b>{{ a.value }} phút</b><i></i></li>
+      {% endfor %}
+    </ul>
+    <ul class="used">
+      {% for d in r.domains_today %}
+      <li>{{ m.tile(d.group) }}<span>{{ d.name }}</span><b>{{ d.value }} lần</b></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <div class="empty">{{ m.picture("laptop") }}<p>Hôm nay em chưa dùng máy.</p></div>
+  {% endif %}
 </section>
 
 {% if r.blocks_today %}
@@ -43,11 +65,12 @@
   <h2>Bị chặn hôm nay</h2>
   <ul class="items">
     {% for b in r.blocks_today %}
-    <li>
+    <li class="with-tile">{{ m.tile("inappropriate") }}<div>
       <h3>{{ b.subject }} <small>lúc {{ b.at }}</small></h3>
       <p>{{ b.reason }} {{ r.rule_author }} đặt luật này.</p>
-      <form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock"><button class="quiet" name="subject" value="{{ b.subject }}">Em nghĩ bị chặn nhầm</button></form>
-    </li>
+      {% if pending|selectattr("subject", "eq", b.subject|lower)|list %}<p><span class="tag">Đã báo bố mẹ</span></p>
+      {% else %}<form method="post" action="/child/requests"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="child_id" value="{{ child.id }}"><input type="hidden" name="kind" value="unblock"><button class="quiet" name="subject" value="{{ b.subject }}">Em nghĩ bị chặn nhầm</button></form>{% endif %}
+    </div></li>
     {% endfor %}
   </ul>
 </section>
@@ -58,14 +81,16 @@
   <h2>Em đã xin</h2>
   <ul class="items">
     {% for q in pending %}
-    <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p class="muted">Gửi lúc {{ q.at }}</p></li>
+    <li class="with-tile">{{ m.tile("requests") }}<div><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag">Đang chờ</span></h3><p class="muted">Gửi lúc {{ q.at }}</p></div></li>
     {% endfor %}
     {% for q in done %}
-    <li><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag {{ 'yes' if q.status == 'granted' else 'no' }}">{{ q.result }}</span></h3>{% if q.reply %}<p>“{{ q.reply }}”</p>{% endif %}</li>
+    <li class="with-tile">{{ m.tile("yes" if q.status == "granted" else "no") }}<div><h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %} <span class="tag {{ 'yes' if q.status == 'granted' else 'no' }}">{{ q.result }}</span></h3>{% if q.reply %}<p>“{{ q.reply }}”</p>{% endif %}</div></li>
     {% endfor %}
   </ul>
 </section>
 {% endif %}
 
 {{ m.help() }}
+</div>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

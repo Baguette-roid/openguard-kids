@@ -1,15 +1,18 @@
 {% extends "child/_base.html" %}
 {% block title %}Luật bố mẹ đã đổi | OpenGuard Kids{% endblock %}
 {% block content %}
+{{ m.band("Luật bố mẹ đã đổi", "calm") }}
+<div class="wrap">
 <section>
-  <h1>Luật bố mẹ đã đổi</h1>
   <p>Bố mẹ đổi luật nào, em đều thấy ở đây.</p>
   <ol class="items">
     {% for a in audit %}
-    <li><h3>{{ a.kid_text }}</h3><p class="muted">{{ a.at }}</p></li>
+    <li class="with-tile">{{ m.tile("rules") }}<div><h3>{{ a.kid_text }}</h3><p class="muted">{{ a.at }}</p></div></li>
     {% else %}
     <li>Bố mẹ chưa đổi luật nào.</li>
     {% endfor %}
   </ol>
 </section>
+</div>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

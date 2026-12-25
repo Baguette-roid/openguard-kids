@@ -7,6 +7,7 @@ PAIRING_TTL_SEC = 600
 ACCESS_TOKEN_TTL_SEC = 900
 RETENTION_DAYS = 90
 SLOTS_PER_DAY = 48
+DAY_HOURS = range(5, 18)  # giờ hiện mặt trời; ngoài khoảng này là mặt trăng
 
 # NT6: không bao giờ chặn
 ALWAYS_ALLOW_DOMAINS = (

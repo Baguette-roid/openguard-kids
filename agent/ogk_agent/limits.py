@@ -28,6 +28,8 @@ class Limits:
         self.day = day
         self.group_used: dict[str, float] = {}
         self.bonus_sec = 0.0
+        # shortcut: không lưu xuống đĩa, khởi động lại máy là mất phần còn lại; lưu hạn chót nếu người dùng phàn nàn
+        self.open_sec = 0.0  # còn được mở ngoài lịch bao lâu, đếm từ lúc phụ huynh cho thêm giờ
         self.forced: bool | None = None  # True: phụ huynh khóa; False: phụ huynh mở khóa đến hết ngày
         self._warned: set[int] = set()
         self._grace_left: float | None = None
@@ -36,6 +38,7 @@ class Limits:
 
     def add_time(self, minutes: int) -> None:
         self.bonus_sec += minutes * 60
+        self.open_sec += minutes * 60
         self._grace_left = None
 
     def force_lock(self) -> None:
@@ -75,6 +78,10 @@ class Limits:
 
         quota_min = policy.quota_weekend_min if self.day.weekday() >= 5 else policy.quota_weekday_min
         remaining = quota_min * 60 + self.bonus_sec - self.counter.used_sec
+        self.open_sec = max(0.0, self.open_sec - max(dt, 0.0))
+        in_schedule = allowed_now(policy.schedule, now_wall)
+        if self.forced is None and not in_schedule and self.open_sec:
+            remaining = min(remaining, self.open_sec)  # để nhắc 10/5/1 phút theo giờ mở thêm
         self._warned = {m for m in self._warned if remaining <= m * 60}  # add_time thì bật lại mốc
         for m in WARN_MINUTES:
             if 0 < remaining <= m * 60 and m not in self._warned:
@@ -86,7 +93,7 @@ class Limits:
             lock, reason = True, "Bố mẹ đã khóa máy."
         elif self.forced is False:
             pass
-        elif not allowed_now(policy.schedule, now_wall):
+        elif not in_schedule and not self.open_sec:
             lock, reason = True, "Bây giờ chưa phải giờ dùng máy."
         elif remaining <= 0:
             if self._grace_left is None:

@@ -1,18 +1,38 @@
 {% extends "parent/_base.html" %}
 {% block title %}Tổng quan của {{ child.name }} | OpenGuard Kids{% endblock %}
 {% block content %}
-<section>
-  <h1>Hôm nay của {{ child.name }}</h1>
-  <p class="big">{{ child.used_min }} <small>trên {{ child.quota_min }} phút, còn {{ left_min }} phút</small></p>
-  {{ m.ruler(child.used_min, child.quota_min) }}
+<h1>Hôm nay của {{ child.name }}</h1>
+<div class="now-grid">
+<section class="now">
+  {% call m.sky_clock(child.used_min, child.quota_min, closed=child.closed) %}
+  <p class="big">{{ "Còn %d phút"|format(left_min) if left_min else "Đã hết giờ" }}</p>
+  <p>Đã dùng {{ child.used_min }} trên {{ child.quota_min }} phút</p>
+  {% endcall %}
   <form class="row controls" method="post" action="/commands/{{ child.id }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span class="tag {{ 'no' if child.locked else 'yes' }}">{{ "Máy đang khóa" if child.locked else "Máy đang mở" }}</span>
     {% if child.locked %}<button name="cmd" value="unlock">Mở khóa</button>{% else %}<button class="stop" name="cmd" value="lock">Khóa máy ngay</button>{% endif %}
     <button class="quiet" name="cmd" value="add_time">Thêm 15 phút</button>
+    <span class="tag {{ 'no' if child.locked or child.closed else 'yes' }}">{{ "Ngoài giờ dùng máy" if child.closed == "schedule" else "Máy đang khóa" if child.locked else "Máy đang mở" }}</span>
   </form>
-  <p class="muted">Lệnh tới máy của con trong 5 giây.</p>
+  <p class="muted cmd-note">{{ "Đã gửi lệnh. Máy nào đang mất kết nối sẽ nhận khi có mạng lại." if waiting else "Lệnh tới máy của con trong 5 giây." }}</p>
 </section>
+
+<section class="inbox">
+  <h2>{{ child.name }} đang chờ bạn trả lời</h2>
+  {% for q in pending[:2] %}
+  <form class="letter" method="post" action="/requests/{{ q.id }}/decide">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="overview">
+    <h3>{{ q.kind }}{% if q.subject %} ({{ q.subject }}){% endif %}</h3>
+    <p>{% if q.note %}“{{ q.note }}” {% endif %}<small>{{ q.at }}</small></p>
+    <div class="row"><button name="decision" value="grant">{% if q.subject %}Mở trang này{% else %}Cho thêm 15 phút{% endif %}</button>
+      <button class="quiet" name="decision" value="deny">Từ chối</button></div>
+  </form>
+  {% else %}
+  <div class="empty">{{ m.picture("letter") }}<p>{{ child.name }} chưa gửi yêu cầu nào.</p></div>
+  {% endfor %}
+  {% if pending %}<p><a href="/parent/requests?child={{ child.id }}">{{ "Xem cả %d yêu cầu"|format(pending|length) if pending|length > 2 else "Trả lời kèm lời nhắn" }}</a></p>{% endif %}
+</section>
+</div>
 
 {% if r.alerts %}
 <section class="danger">
@@ -25,31 +45,36 @@
 </section>
 {% endif %}
 
-<section>
+<section class="week-panel">
+  <div>
   <h2>7 ngày gần đây</h2>
-  <ol class="week" aria-label="Số phút dùng máy mỗi ngày">
+  {% set top = [r.week|map(attribute="used")|max, r.week|map(attribute="quota")|max, 1]|max %}
+  <ol class="week" aria-label="Số phút dùng máy mỗi ngày" style="--m:{{ top }}">
     {% for d in r.week %}
-    <li class="{% if d.used > d.quota %}over{% endif %}{% if loop.last %} now{% endif %}" style="--v:{{ d.used }}">
-      <b>{{ d.used }}<span class="sr"> phút, {{ d.label }}, hạn mức {{ d.quota }}</span></b><i></i>
+    <li class="{% if d.used > d.quota %}over{% endif %}{% if loop.last %} now{% endif %}" style="--v:{{ d.used }};--q:{{ d.quota }}">
+      <span class="col"><b>{{ d.used }}<span class="sr"> phút, {{ d.label }}, hạn mức {{ d.quota }}</span></b><i></i></span>
     </li>
     {% endfor %}
   </ol>
   <ol class="week-days" aria-hidden="true">{% for d in r.week %}<li>{{ d.label }}</li>{% endfor %}</ol>
-  <dl class="stat" style="margin-top:1rem">
+  <p class="legend"><span><i class="on"></i>Đã dùng</span><span><i class="cap"></i>Hạn mức</span><span><i class="red"></i>Vượt hạn mức</span></p>
+  </div>
+  <div>
+  <dl class="stat">
     <div><dt>Tổng 7 ngày</dt><dd>{{ r.week|sum(attribute="used") }} phút</dd></div>
     <div><dt>Số lần bị chặn</dt><dd>{{ r.blocked_week }}</dd></div>
-    <div><dt>Yêu cầu đang chờ</dt><dd><a href="/parent/requests?child={{ child.id }}">{{ pending|length }}</a></dd></div>
   </dl>
-  <p class="row" style="margin-top:.75rem"><a class="btn quiet" href="/reports/{{ child.id }}/week.csv">Tải báo cáo tuần (CSV)</a>
-    <a class="btn quiet" href="/child?child={{ child.id }}">Xem màn hình của con</a></p>
+  <p><a class="btn quiet" href="/reports/{{ child.id }}/week.csv">Tải báo cáo tuần (CSV)</a></p>
+  <p><a class="btn quiet" href="/child?child={{ child.id }}">Xem màn hình của con</a></p>
+  </div>
 </section>
 
 <div class="cols">
   <section>
     <h2>10 ứng dụng dùng nhiều nhất</h2>
-    <ol class="rank">
+    <ol class="used">
       {% for a in r.apps_week %}
-      <li style="--v:{{ a.value }};--max:{{ r.apps_week[0].value or 1 }}"><span>{{ a.name }}</span><b>{{ a.value }} phút</b><i></i></li>
+      <li class="t-{{ a.name|app_icon }}" style="--v:{{ a.value }};--max:{{ r.apps_week[0].value or 1 }}">{{ m.tile(a.name|app_icon) }}<span>{{ a.name|app }} <small>{{ a.name }}</small></span><b>{{ a.value }} phút</b><i></i></li>
       {% else %}
       <li>Chưa có dữ liệu.</li>
       {% endfor %}
@@ -57,9 +82,9 @@
   </section>
   <section>
     <h2>10 tên miền vào nhiều nhất</h2>
-    <ol class="rank">
+    <ol class="used">
       {% for d in r.domains_week %}
-      <li style="--v:{{ d.value }};--max:{{ r.domains_week[0].value }}"><span>{{ d.name }}</span><b>{{ d.value }} lần</b><em>{{ L.CATEGORY_NAMES[d.group] }}</em><i></i></li>
+      <li class="t-{{ d.group }}" style="--v:{{ d.value }};--max:{{ r.domains_week[0].value }}">{{ m.tile(d.group) }}<span>{{ d.name }} <small>{{ L.CATEGORY_NAMES[d.group] }}</small></span><b>{{ d.value }} lần</b><i></i></li>
       {% else %}
       <li>Chưa có dữ liệu.</li>
       {% endfor %}
@@ -67,5 +92,5 @@
     <p class="muted" style="margin-top:.75rem">Chỉ ghi tên miền, không ghi nội dung con xem.</p>
   </section>
 </div>
-
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

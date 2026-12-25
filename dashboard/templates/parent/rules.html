@@ -4,13 +4,13 @@
 <h1>Luật cho {{ child.name }}</h1>
 <p class="muted">Luật mới tới máy của con trong 60 giây sau khi lưu. Con cũng thấy thay đổi trong nhật ký.</p>
 
-<form method="post" action="/policy/{{ child.id }}/form">
+<form id="rules" method="post" action="/policy/{{ child.id }}/form">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <section>
   <h2>Hạn mức mỗi ngày</h2>
   <div class="row">
-    <div><label for="qd">Ngày thường (phút)</label><input id="qd" name="quota_weekday_min" type="number" min="0" max="1440" step="5" value="{{ p.quota_weekday_min }}"></div>
-    <div><label for="qe">Cuối tuần (phút)</label><input id="qe" name="quota_weekend_min" type="number" min="0" max="1440" step="5" value="{{ p.quota_weekend_min }}"></div>
+    <div><label for="qd">Ngày thường (phút)</label><input id="qd" name="quota_weekday_min" type="number" min="0" max="1440" value="{{ p.quota_weekday_min }}"></div>
+    <div><label for="qe">Cuối tuần (phút)</label><input id="qe" name="quota_weekend_min" type="number" min="0" max="1440" value="{{ p.quota_weekend_min }}"></div>
     <div><label for="og">Mất mạng: giữ luật (ngày)</label><input id="og" name="offline_grace_days" type="number" min="1" max="30" value="{{ p.offline_grace_days }}"></div>
   </div>
   <h3>Giới hạn riêng (phút/ngày, để trống là không giới hạn)</h3>
@@ -23,14 +23,14 @@
 
 <section>
   <h2>Lịch tuần</h2>
-  <p>Chạm ô để đổi, mỗi ô 30 phút. Trên máy tính có thể kéo chuột để tô nhiều ô.</p>
+  <p>Chạm ô để đổi, mỗi ô 30 phút. Trên máy tính có thể kéo chuột để tô nhiều ô. Dải màu cho biết buổi sáng, trưa, chiều hay đêm.</p>
   <p class="legend"><span><i class="on"></i>Được dùng máy</span><span><i></i>Máy khóa</span></p>
   <div class="sched" id="sched">
     <span class="d"><span class="sr">Giờ</span></span>
     {% for d in L.DAYS_SHORT %}<span class="d">{{ d }}</span>{% endfor %}
     {% for s in range(48) %}
     {% set time = "%02d:%02d"|format(s // 2, (s % 2) * 30) %}
-    <span class="t">{% if s % 2 == 0 %}{{ time }}{% endif %}</span>
+    <span class="t {{ L.sky_phase(s // 2) }}">{% if s % 2 == 0 %}{{ s // 2 }}h{% endif %}</span>
     {% for d in range(7) %}<input type="checkbox" name="slot" value="{{ d }}-{{ s }}" aria-label="{{ L.DAYS[d] }} {{ time }}"{% if s % 2 == 0 %} class="h"{% endif %}{% if p.schedule[d][s] %} checked{% endif %}>{% endfor %}
     {% endfor %}
   </div>
@@ -38,15 +38,16 @@
 
 <section>
   <h2>Nhóm nội dung</h2>
-    {% for key, label in L.CATEGORIES %}
-  <div class="field">
-    <label for="cat-{{ key }}">{{ label }}</label>
-    <select id="cat-{{ key }}" name="cat-{{ key }}">
-      <option value="allow"{% if p.category_actions.get(key, "allow") == "allow" %} selected{% endif %}>Cho phép</option>
-      <option value="block"{% if p.category_actions.get(key) == "block" %} selected{% endif %}>Chặn (con thấy lý do)</option>
-    </select>
-  </div>
+  <div class="cats">
+  {% for key, label in L.CATEGORIES %}
+  {% set act = p.category_actions.get(key, "allow") %}
+  <fieldset class="cat"><legend>{{ m.tile(key) }}{{ label }}</legend>
+    <label><input type="radio" name="cat-{{ key }}" value="allow"{% if act == "allow" %} checked{% endif %}><span>Cho phép</span></label>
+    <label><input type="radio" name="cat-{{ key }}" value="block"{% if act == "block" %} checked{% endif %}><span>Chặn</span></label>
+  </fieldset>
   {% endfor %}
+  </div>
+  <p class="muted">Khi một trang bị chặn, con luôn thấy lý do.</p>
   <label class="check"><input type="checkbox" name="safesearch"{% if p.safesearch %} checked{% endif %}> Tìm kiếm an toàn trên Google, Bing, YouTube</label>
 </section>
 
@@ -76,14 +77,14 @@
     {% endfor %}
   </ul>
   <div class="row" style="margin-top:1rem">
-    <div class="field"><label for="na">Thêm ứng dụng</label><input id="na" name="new_app" type="text" placeholder="ví dụ: game.exe" autocomplete="off" maxlength="128"></div>
+    <div class="field"><label for="na">Thêm ứng dụng</label><input id="na" name="new_app" type="text" value="{{ typed.new_app }}" placeholder="ví dụ: game.exe" autocomplete="off" maxlength="128"></div>
   </div>
   <details>
     <summary>Nâng cao</summary>
     <p class="muted">Mã băm SHA-256 giúp nhận ra ứng dụng kể cả khi con đổi tên tệp.</p>
     <div class="row">
-      <div class="field"><label for="ns">Mã băm SHA-256</label><input id="ns" name="new_sha" type="text" autocomplete="off" spellcheck="false" pattern="[0-9a-fA-F]{64}"></div>
-      <div class="field"><label for="ng">Nhóm</label><input id="ng" name="new_app_group" type="text" placeholder="games" autocomplete="off" maxlength="64"></div>
+      <div class="field"><label for="ns">Mã băm SHA-256</label><input id="ns" name="new_sha" type="text" value="{{ typed.new_sha }}" autocomplete="off" spellcheck="false" pattern="[0-9a-fA-F]{64}"></div>
+      <div class="field"><label for="ng">Nhóm</label><input id="ng" name="new_app_group" type="text" value="{{ typed.new_app_group }}" placeholder="games" autocomplete="off" maxlength="64"></div>
     </div>
   </details>
 </section>

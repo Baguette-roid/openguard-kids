@@ -68,6 +68,7 @@ class Agent:
         self.blocked: list[dict] = []  # app vừa bị chặn, chờ tray hiện cửa sổ lý do (NT4)
         self.locked, self.reason, self.remaining = False, "", 0.0
         self.fail_open = False
+        self.sync_soon = False
         self.stop_event = threading.Event()
         self._ticks = 0
 
@@ -138,7 +139,9 @@ class Agent:
             return
         try:
             now_ts = self.clock.trusted_now()
-            reply, cmds = self.sync.sync(int(self.limits.counter.used_sec), self.locked, now=now_ts)
+            reply, cmds = self.sync.sync(int(self.limits.counter.used_sec), self.locked, now=now_ts,
+                                         bonus_sec=int(self.limits.bonus_sec),
+                                         open_sec=int(self.limits.open_sec) if self.limits.forced is None else 0)
             if reply and self.clock.check_server(reply.server_ts) and TAMPER:
                 self.emit(TAMPER, "clock")
             for c in cmds:
@@ -157,12 +160,13 @@ class Agent:
                 self.limits.add_time(cmd.minutes or 15)
             elif cmd.kind == CommandKind.wipe:
                 self.limits.counter.used_sec = 0.0
-                self.limits.bonus_sec = 0.0
+                self.limits.bonus_sec = self.limits.open_sec = 0.0
                 self.limits.group_used.clear()
                 self.limits.forced = None
                 self.limits._group_blocked.clear()
                 self.limits._warned.clear()
                 self.save_counters()
+            self.sync_soon = True
             log.info("Lệnh %s", cmd.kind.value)
 
     # ---- kênh tray (localapi) ----
@@ -219,6 +223,8 @@ class Agent:
         last, next_sync = time.monotonic(), 0.0
         while not self.stop_event.wait(1):
             now = time.monotonic()
+            if self.sync_soon:  # vừa nhận lệnh: báo kết quả ngay sau nhịp tick này, không chờ đủ 60 giây
+                self.sync_soon, next_sync = False, 0.0
             self.tick(now - last)
             last = now
             while not dq.empty():

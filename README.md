@@ -10,7 +10,47 @@ Công cụ đồng hành quản lý thời gian dùng máy tính của trẻ em 
 - `dashboard/` — template Jinja2 cho phụ huynh và màn hình trẻ
 - `tests/`, `docs/`, `data/`, `demo/`
 
-## Chạy nhanh (PowerShell, từ thư mục gốc)
+## Cần gì
+
+- **Máy chủ:** Windows có Python 3.11 trở lên (có thể là máy của phụ huynh).
+- **Máy của trẻ:** Windows 10/11 x64 có Python 3.11 trở lên, quyền Administrator lúc cài.
+- **Phụ huynh xem:** trình duyệt trên bất kỳ máy hay điện thoại nào.
+- Máy trẻ và máy phụ huynh phải truy cập được máy chủ. Cùng Wi-Fi/LAN thì không cần làm gì thêm; khác mạng xem "Dùng khi khác mạng".
+
+## Chạy máy chủ (PowerShell, từ thư mục gốc)
+
+```
+powershell -ExecutionPolicy Bypass -File .\server\start.ps1
+```
+
+Lần đầu, script tự tạo thư viện, khóa dữ liệu, chứng chỉ, CSDL và tài khoản demo. Sau đó nó in địa chỉ cho phụ huynh và lệnh cài cho máy trẻ. Lần sau chạy lại đúng lệnh đó.
+
+- Chạy bằng quyền Administrator ở lần đầu để mở cổng 8443 trên tường lửa (chỉ cho máy cùng mạng con). Không có quyền thì script in ra lệnh cần chạy.
+- Sao lưu `certs\data.key`: mất khóa là mất dữ liệu đã mã hóa.
+- Đừng xóa `certs\server.key`: khóa mới có pin mới, máy đã ghép sẽ mất kết nối.
+- Máy chủ đổi IP thì máy trẻ không tìm thấy nó nữa: đặt IP cố định trong router, hoặc dùng VPS (địa chỉ không đổi).
+- Tài khoản demo có mật khẩu công khai trong README này, chỉ dùng để thử.
+
+## Dùng khi khác mạng: cài máy chủ lên VPS
+
+Máy của trẻ và điện thoại phụ huynh chỉ cần có Internet, không cần chung mạng. Cần một VPS Ubuntu 24.04 (hoặc Debian 12) có IP công khai; nên chọn nhà cung cấp đặt máy tại Việt Nam vì đây là dữ liệu của trẻ em.
+
+Từ thư mục gốc trên máy Windows, thay `<IP>` bằng IP của VPS:
+
+```
+tar -czf ../may-chu.tar.gz --exclude=__pycache__ --exclude=*.db server shared dashboard data
+scp ../may-chu.tar.gz root@<IP>:/tmp/
+ssh root@<IP> "mkdir -p /opt/openguard-kids && tar -xzf /tmp/may-chu.tar.gz -C /opt/openguard-kids && bash /opt/openguard-kids/server/deploy-vps.sh <IP>"
+scp root@<IP>:/opt/openguard-kids/certs/ca.pem .
+```
+
+- Script in ra địa chỉ, lệnh cài cho máy trẻ và **mật khẩu ngẫu nhiên, chỉ hiện một lần**. Mật khẩu demo ở README này không dùng được trên VPS.
+- Nhập `ca.pem` vào máy và điện thoại của phụ huynh trước khi đăng nhập. Trên mạng lạ, đừng bấm bỏ qua cảnh báo chứng chỉ.
+- Nâng cấp: chạy lại đúng các lệnh trên. Dữ liệu, khóa và pin được giữ nguyên.
+- Sao lưu `certs/ogk.env` và `var/ogk.db` trên VPS: mất khóa là mất dữ liệu đã mã hóa.
+- Không chuyển dữ liệu từ máy chủ LAN sang: máy trẻ phải ghép lại với VPS.
+
+## Chạy từng bước (cho người phát triển)
 
 ```
 python -m venv .venv ; .venv\Scripts\pip install -r requirements-dev.txt
@@ -23,7 +63,7 @@ $env:PYTHONPATH = ".;server"
 cd server ; ..\.venv\Scripts\alembic upgrade head ; cd ..
 .venv\Scripts\python server\seed.py          # in ra token thiết bị demo
 .venv\Scripts\python server\make_certs.py    # CA tự ký + cert, in pin cho agent
-.venv\Scripts\uvicorn app.main:app --port 8443 --ssl-keyfile certs/server.key --ssl-certfile certs/server.pem
+.venv\Scripts\uvicorn app.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile certs/server.key --ssl-certfile certs/server.pem
 ```
 
 Mở `https://localhost:8443` (trình duyệt sẽ cảnh báo CA tự ký; nhập `certs/ca.pem` vào kho tin cậy để hết cảnh báo).
@@ -44,6 +84,16 @@ $env:PYTHONPATH = ".;agent" ; $env:OGK_SERVER_URL = "https://127.0.0.1:8443" ; $
 .venv\Scripts\python -m ogk_agent enroll <MÃ>
 .venv\Scripts\python -m ogk_agent run       # cửa sổ 1
 .venv\Scripts\python -m ogk_agent tray      # cửa sổ 2: biểu tượng khay
+```
+
+Chuẩn bị trên máy trẻ: chép thư mục dự án sang, cài Python từ python.org (chọn "Install for all users"), rồi mở PowerShell bằng quyền Administrator ở thư mục dự án:
+
+```
+Set-ExecutionPolicy -Scope Process Bypass
+$py = (Get-Command python).Source
+& $py -m pip install -r agent\requirements.txt
+# dán lệnh mà server\start.ps1 đã in, thêm -Python $py và mã ghép đôi
+.\agent\install.ps1 -ServerUrl https://<ip>:8443 -Pin "<pin>" -Code <MÃ> -Python $py
 ```
 
 Cài thật (service `OgkAgent`, tự khởi động lại khi bị kill, DNS máy trỏ về 127.0.0.1, tray chạy khi đăng nhập):

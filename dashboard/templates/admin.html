@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}Quản trị | OpenGuard Kids{% endblock %}
 {% block body_class %}solo{% endblock %}
 {% block content %}
-<a class="brand" href="/admin">OpenGuard Kids</a>
+<a class="brand" href="/admin">{{ m.logo() }}OpenGuard Kids</a>
 <h1>Tài khoản phụ huynh</h1>
 <p class="muted">Vai trò quản trị chỉ tạo tài khoản, không xem được dữ liệu của trẻ.</p>
 <ul class="items">

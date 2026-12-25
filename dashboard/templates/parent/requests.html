@@ -6,7 +6,7 @@
   <p>Con luôn thấy câu trả lời, kể cả khi bạn từ chối.</p>
   <ul class="items">
     {% for r in pending %}
-    <li>
+    <li class="letter">
       <h3>{{ r.child }}: {{ r.kind }}{% if r.subject %} ({{ r.subject }}){% endif %}</h3>
       <p>{% if r.note %}“{{ r.note }}” {% endif %}<small>{{ r.at }}</small></p>
       <form method="post" action="/requests/{{ r.id }}/decide"><input type="hidden" name="csrf" value="{{ csrf }}">
@@ -18,7 +18,7 @@
       </form>
     </li>
     {% else %}
-    <li>Không có yêu cầu nào đang chờ.</li>
+    <li class="empty">{{ m.picture("letter") }}<p>Không có yêu cầu nào đang chờ.</p></li>
     {% endfor %}
   </ul>
 </section>
@@ -38,3 +38,4 @@
   </ul>
 </section>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

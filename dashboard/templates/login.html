@@ -1,10 +1,17 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}Đăng nhập | OpenGuard Kids{% endblock %}
-{% block body_class %}solo{% endblock %}
+{% block body_class %}solo welcome{% endblock %}
+{% block shell %}
+<div class="sky {{ sky() }}" style="--p:.42">
+  {{ m.landscape() }}
+  <div class="perch">{{ m.owl("happy") }}<p class="bubble">Mình canh giờ dùng máy cùng cả nhà.</p></div>
+</div>
+{% endblock %}
 {% block content %}
-<a class="brand" href="/login">OpenGuard Kids</a>
+<a class="brand" href="/login">{{ m.logo() }}OpenGuard Kids</a>
 <h1>Đăng nhập cho phụ huynh</h1>
-<p>Cùng con quản lý thời gian dùng máy tính. Con luôn biết ứng dụng đang chạy và xem được mọi thứ bạn xem.</p>
+<p>Con luôn biết ứng dụng đang chạy và xem được mọi thứ bạn xem.</p>
 <form method="post" action="/auth/login">
   <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
   <div class="field"><label for="pw">Mật khẩu</label><input id="pw" name="password" type="password" autocomplete="current-password" minlength="10" required>
@@ -12,3 +19,4 @@
   <button>Đăng nhập</button>
 </form>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

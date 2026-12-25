@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
-{% block body_class %}kid{% endblock %}
+{% block body_class %}kid {{ sky() }}{% endblock %}
+{% block saved %}Đã gửi cho bố mẹ.{% endblock %}
 {% block shell %}
 <header class="top">
-  <a class="brand" href="/child?child={{ child.id }}">OpenGuard Kids</a>
+  <a class="brand" href="/child?child={{ child.id }}">{{ m.logo() }}<span>OpenGuard Kids</span></a>
   {% if role == "parent" %}<a class="toplink" href="/parent?child={{ child.id }}">Về trang phụ huynh</a>{% else %}<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="toplink">Đăng xuất</button></form>{% endif %}
 </header>
 <nav class="tabs" aria-label="Mục chính">

@@ -2,7 +2,7 @@
 {% import "_macros.html" as m %}
 {% block shell %}
 <header class="top">
-  <a class="brand" href="/parent?child={{ child.id }}">OpenGuard Kids</a>
+  <a class="brand" href="/parent?child={{ child.id }}">{{ m.logo() }}<span>OpenGuard Kids</span></a>
   <nav class="who" aria-label="Chọn con">
     {% for c in children %}
     <a href="?child={{ c.id }}" {% if c.id == child.id %}aria-current="true"{% endif %}>{{ c.name }}</a>
@@ -14,7 +14,7 @@
   {% for key, href, label in [("overview", "/parent", "Tổng quan"), ("rules", "/parent/rules", "Luật"),
                               ("requests", "/parent/requests", "Yêu cầu"), ("audit", "/parent/audit", "Nhật ký"),
                               ("devices", "/parent/devices", "Thiết bị")] %}
-  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}{% if key == "requests" and pending %} ({{ pending|length }}){% endif %}</a>
+  <a href="{{ href }}?child={{ child.id }}" {% if active == key %}aria-current="page"{% endif %}>{{ m.icon(key) }}{{ label }}{% if key == "requests" and pending %} ({{ pending|length }}){% endif %}</a>
   {% endfor %}
 </nav>
 {% endblock %}

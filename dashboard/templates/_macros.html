@@ -1,31 +1,179 @@
-{# Thành phần dùng chung cho trang phụ huynh và trang của trẻ #}
+{# Thành phần dùng chung cho trang phụ huynh và trang của trẻ. Mọi hình là SVG tự vẽ, không tải từ ngoài. #}
 
-{% macro ruler(used, quota) %}
-{% set safe_quota = [quota, 1]|max %}
-<div class="ruler{% if used >= quota %} full{% endif %}" role="img"
-     aria-label="Đã dùng {{ used }} trên {{ quota }} phút"
-     style="--used:{{ used }};--quota:{{ safe_quota }};--ticks:{{ [(safe_quota / 10)|round(0, 'ceil')|int, 1]|max }}"><i></i></div>
-<div class="ruler-ends"><span>0</span><span>mỗi vạch 10 phút</span><span>{{ quota }} phút</span></div>
+{# Cú mèo canh giờ. mood: happy | calm | sleepy | asleep | alert. Lớp CSS bật/tắt từng phần của mặt. #}
+{% macro owl(mood="calm") %}
+<svg class="owl {{ mood }}" viewBox="-14 -22 228 244" aria-hidden="true">
+  <ellipse cx="100" cy="212" rx="58" ry="7" fill="#101640" opacity=".18"/>
+  <g class="owl-body">
+    <path class="wing wing-l" fill="#3B3F9E" d="M42 92C10 108 2 156 26 186c20-12 28-50 22-90z"/>
+    <path class="wing wing-r" fill="#3B3F9E" d="M158 92c32 16 40 64 16 94-20-12-28-50-22-90z"/>
+    <path fill="#F39A2D" d="M66 198h24a6 6 0 0 1 0 14H66a6 6 0 0 1 0-14zM110 198h24a6 6 0 0 1 0 14h-24a6 6 0 0 1 0-14z"/>
+    <path fill="#5A5FD0" d="M100 24C76 24 60 20 42 4c-4 22-6 36-10 56-6 28-6 58-2 88 6 40 34 58 70 58s64-18 70-58c4-30 4-60-2-88-4-20-6-34-10-56-18 16-34 20-58 20z"/>
+    <path fill="#6E74E4" d="M42 4c-4 22-6 36-10 56 12-18 34-26 68-26s56 8 68 26c-4-20-6-34-10-56-18 16-34 20-58 20S60 20 42 4z"/>
+    <ellipse cx="100" cy="156" rx="44" ry="44" fill="#E3E6FF"/>
+    <path d="M72 144q9 10 18 0q10 10 20 0q9 10 18 0M78 162q8 9 15 0q7 9 14 0q7 9 15 0M88 180q6 7 12 0q6 7 12 0" fill="none" stroke="#A9AFEF" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="69" cy="80" r="35" fill="#E3E6FF"/><circle cx="131" cy="80" r="35" fill="#E3E6FF"/>
+    <g class="cheeks" fill="#FFB3A7"><ellipse cx="50" cy="108" rx="10" ry="6"/><ellipse cx="150" cy="108" rx="10" ry="6"/></g>
+    <g class="eyes">
+      <circle cx="69" cy="80" r="26" fill="#fff"/><circle cx="131" cy="80" r="26" fill="#fff"/>
+      <g class="pupils"><circle cx="73" cy="81" r="15" fill="#1B2150"/><circle cx="127" cy="81" r="15" fill="#1B2150"/>
+        <circle cx="78" cy="75" r="5" fill="#fff"/><circle cx="132" cy="75" r="5" fill="#fff"/></g>
+      <path class="lids" fill="#A9AFEF" d="M42 80a27 27 0 0 1 54 0zM104 80a27 27 0 0 1 54 0z"/>
+    </g>
+    <path class="shut" d="M48 82q21 16 42 0M110 82q21 16 42 0" fill="none" stroke="#1B2150" stroke-width="6" stroke-linecap="round"/>
+    <g class="yawn"><ellipse cx="100" cy="116" rx="13" ry="15" fill="#7B2D3B"/><ellipse cx="100" cy="124" rx="8" ry="6" fill="#F08A8A"/></g>
+    <path fill="#F39A2D" d="M87 96q13-7 26 0q-3 15-13 21q-10-6-13-21z"/>
+    <g class="nightcap"><path fill="#E5655B" d="M44 32C62-14 122-24 164 6c16 12 22 28 22 44-12-14-26-20-40-18l-6-8c-30-6-62-4-96 8z"/>
+      <path d="M40 34q60-22 114-4" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="188" cy="54" r="11" fill="#fff"/></g>
+  </g>
+  <g class="zzz" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M176-2h14l-14 16h14"/><path d="M196-20h11l-11 12h11"/></g>
+</svg>
 {% endmacro %}
 
-{# Hình nét đơn, tự vẽ (không tải bộ icon ngoài). Không có nhóm thì ứng dụng hiện ô cửa sổ, trang web hiện quả địa cầu. #}
+{% macro logo() %}<svg class="logo" viewBox="24 2 152 128" aria-hidden="true"><path fill="#5A5FD0" d="M100 24C76 24 60 20 42 4c-4 22-6 36-10 56-6 28-6 58-2 88h140c4-30 4-60-2-88-4-20-6-34-10-56-18 16-34 20-58 20z"/><circle cx="69" cy="80" r="35" fill="#E3E6FF"/><circle cx="131" cy="80" r="35" fill="#E3E6FF"/><circle cx="69" cy="80" r="26" fill="#fff"/><circle cx="131" cy="80" r="26" fill="#fff"/><circle cx="73" cy="81" r="15" fill="#1B2150"/><circle cx="127" cy="81" r="15" fill="#1B2150"/><path fill="#F39A2D" d="M87 96q13-7 26 0q-3 15-13 21q-10-6-13-21z"/></svg>{% endmacro %}
+
+{% macro palm(x, y, k) %}
+<g transform="translate({{ x }} {{ y }}) scale({{ k }})"><path class="trunk" d="M-5 0C-3-50 2-90 10-128l7 2C10-88 6-50 7 0z"/>
+  <g class="leaf"><path d="M13-128c-24-22-54-18-68 6 24-10 46-8 68-6zM13-128c-14-34-44-42-66-30 28 4 48 14 66 30zM13-128c2-34 28-52 52-46-24 10-40 24-52 46zM13-128c22-22 54-18 68 6-24-10-46-8-68-6zM13-128c-24-6-46 12-46 36 14-20 28-30 46-36zM13-128c24-6 46 12 46 36-14-20-28-30-46-36z"/></g></g>
+{% endmacro %}
+
+{% macro home(x, y, k) %}
+<g transform="translate({{ x }} {{ y }}) scale({{ k }})"><path class="wall" d="M-62-62H62V0H-62z"/><path class="shade" d="M-62-62H62v10H-62z"/>
+  <path class="roof" d="M-86-56C-66-66-54-84-48-112H48C54-84 66-66 86-56z"/><path class="tiles" d="M-60-74H60M-52-90H52" />
+  <path class="window" d="M-48-42h26v24h-26zM22-42h26v24H22z"/><path class="door" d="M-12-44h24V0h-24z"/><path class="step" d="M-70 0H70v6H-70z"/>
+  <g class="lantern"><path d="M72-56v10" stroke="#7A4A2B" stroke-width="2"/><ellipse cx="72" cy="-37" rx="8" ry="10" fill="#F2583E"/></g></g>
+{% endmacro %}
+
+{# Làng quê: --p chạy từ 0 (còn nguyên giờ) tới 1 (hết giờ). Ban ngày mặt trời đi từ lúc mọc tới lúc lặn; từ 18 giờ mặt trăng mọc rồi lên đỉnh trời. #}
+{% macro landscape(label="", quota=0) %}
+<svg class="land" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true"{% endif %}>
+  <g class="stars" fill="#fff">
+    {% for x, y, r in [(90, 90, 2.4), (170, 190, 1.6), (260, 60, 2), (340, 150, 1.6), (450, 50, 2.4), (520, 130, 1.5), (600, 40, 1.8), (690, 90, 1.5), (800, 50, 2.2),
+                       (880, 120, 1.6), (960, 40, 1.8), (1040, 110, 2.4), (1130, 60, 1.6), (1220, 150, 2), (1310, 70, 2.4), (1390, 170, 1.6), (560, 220, 1.4), (900, 210, 1.5)] %}
+    <circle cx="{{ x }}" cy="{{ y }}" r="{{ r }}"/>{% endfor %}
+    <path class="shooting" d="M0 0l90-34" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path class="peak" d="M0 356c50-20 84-112 146-112s86 78 140 88c44-62 74-122 132-122s86 86 140 112c60-10 100-62 166-62s104 62 174 62c60-70 92-132 156-132s98 92 150 108c50-20 90-66 140-66s70 40 96 50v238H0z"/>
+  {% if quota %}
+  <ellipse class="orbit" cx="720" cy="380"/>
+  {% endif %}
+  {% if quota %}{% for m in (10, 5, 1) if m < quota %}<g class="on-orbit mark m{{ m }}" style="--p:{{ 1 - m / quota }}"><circle r="{{ 9 if m == 10 else 7 }}"/></g>{% endfor %}{% endif %}
+  <g class="on-orbit body">
+    <g class="sun"><g class="rays">{% for a in range(0, 360, 30) %}<path d="M-6-44L0-60 6-44z" transform="rotate({{ a }})"/>{% endfor %}</g><circle r="36"/><circle r="26" fill="#fff" opacity=".22"/></g>
+    <g class="moon"><path fill="#FFF0B8" d="M10-36A37 37 0 1 0 36 15 30 30 0 0 1 10-36z"/><circle cx="-14" cy="6" r="5" fill="#E8D38C"/><circle cx="0" cy="22" r="3.500" fill="#E8D38C"/></g>
+  </g>
+  <g class="cloud c1"><path d="M150 150h130a24 24 0 0 0 0-48 22 22 0 0 0-14 4 40 40 0 0 0-76-6 28 28 0 0 0-40 50z"/></g>
+  <g class="cloud c2"><path d="M1080 206h104a19 19 0 0 0 0-38 18 18 0 0 0-12 3 32 32 0 0 0-60-4 22 22 0 0 0-32 39z"/></g>
+  <g class="cloud c3"><path d="M520 96h84a15 15 0 0 0 0-30 14 14 0 0 0-9 3 26 26 0 0 0-48-4 18 18 0 0 0-27 31z"/></g>
+  <g class="birds"><path d="M0 0q9-10 18 0q9-10 18 0M52 22q7-8 14 0q7-8 14 0M-34 26q7-8 14 0q7-8 14 0"/></g>
+  <g class="kite"><path d="M0 0q-30 70-10 130t-40 120" fill="none" stroke="#fff" stroke-width="1.500" opacity=".7"/>
+    <path fill="#E5533D" d="M0-44L34 0H-34z"/><path fill="#FFC83D" d="M-34 0H34L0 40z"/><path d="M0 40q12 16 0 30t0 28" fill="none" stroke="#E5533D" stroke-width="4" stroke-linecap="round"/></g>
+  <path class="far" d="M0 384c150-66 300-44 440-14s260 10 420-22 380-44 580 24v148H0z"/>
+  <g class="terrace"><path d="M60 392c120-40 240-32 350-6M96 408c100-28 200-24 290-6M1010 372c120-24 250-14 400 22M1050 390c110-18 220-8 340 22M1100 408c90-12 180-4 270 18"/></g>
+  <path class="mid" d="M0 430c200-50 380-20 560 0s420-40 880-6v96H0z"/>
+  <path class="water" d="M742 398c70 6 120 16 88 34s-150 26-96 88h190c-70-46 16-58 40-80s-60-42-150-46z"/>
+  <path class="glint" d="M790 418h40M770 446h60M790 474h80M906 440h30"/>
+  {{ palm(1012, 432, 1) }}{{ palm(1046, 436, 0.74) }}{{ home(944, 430, 0.72) }}
+  {{ palm(1356, 446, 1.15) }}{{ home(1236, 442, 0.9) }}{{ palm(1140, 440, 0.8) }}
+  {{ palm(372, 424, 0.7) }}{{ palm(60, 430, 1) }}
+  <g class="bush"><circle cx="1110" cy="438" r="20"/><circle cx="1136" cy="442" r="15"/><circle cx="868" cy="428" r="13"/><circle cx="882" cy="432" r="10"/><circle cx="420" cy="430" r="17"/><circle cx="440" cy="434" r="12"/></g>
+  <path class="near" d="M0 470c220-38 420-14 660 8s500-22 780-6v48H0z"/>
+  <g class="grass"><path d="M640 494q-3-14-10-20M640 494q1-16 4-24M640 494q5-12 12-16M1090 492q-3-14-10-20M1090 492q1-16 4-24M1090 492q5-12 12-16M1330 494q-3-12-9-18M1330 494q2-14 6-22M520 498q-3-12-9-18M520 498q2-14 6-22"/></g>
+  <g class="flowers">{% for x, y in [(570, 500), (690, 504), (980, 498), (1020, 506), (1190, 498), (1262, 504), (1392, 500)] %}<circle cx="{{ x }}" cy="{{ y }}" r="6"/>{% endfor %}</g>
+  <g class="fireflies">{% for x, y in [(500, 440), (610, 410), (840, 380), (1080, 400), (1170, 350), (1300, 390), (420, 390), (980, 470)] %}<circle cx="{{ x }}" cy="{{ y }}" r="4"/>{% endfor %}</g>
+</svg>
+{% endmacro %}
+
+{% macro mood_of(left, quota) %}{{ "asleep" if not left else "sleepy" if left <= 10 else "happy" if left * 2 >= quota else "calm" }}{% endmacro %}
+
+{# Đồng hồ: phần chữ do trang gọi truyền vào; say là lời thoại của cú (bỏ trống thì không có bong bóng) #}
+{% macro sky_clock(used, quota, say=false, closed="", author="") %}
+{% set left = [quota - used, 0]|max %}
+{% set night = sky() == "night" %}
+<div class="sky {{ sky() }}{% if not left %} asleep{% elif closed %} closed{% elif left <= 10 %} soon{% endif %}" id="sky" style="--p:{{ (used / quota) if left else 1 }}">
+  {{ landscape("%s là hết giờ. Đã dùng %d trên %d phút."|format("Trăng lên đỉnh trời" if night else "Mặt trời lặn", used, quota), quota) }}
+  <div class="sky-text">{{ caller() }}</div>
+  <div class="perch">{{ owl("asleep" if closed else mood_of(left, quota)|trim) }}
+    {% if say %}<p class="bubble">{% if closed == "parent" %}Bố mẹ khóa máy rồi. Mình nghỉ một lát nhé!{% elif closed %}Chưa tới giờ dùng máy, theo lịch {{ author }} đặt.{% elif not left %}{{ "Trăng lên cao rồi, mình đi ngủ thôi. Mai gặp lại!" if night else "Mặt trời lặn rồi, máy nghỉ nhé. Mai gặp lại!" }}{% elif left <= 1 %}Phút cuối rồi. Chào máy thôi!{% elif left <= 5 %}Sắp hết giờ. Em lưu bài lại nhé!{% elif left <= 10 %}Em tìm chỗ dừng dần nhé.{% elif left * 2 >= quota %}{{ "Trăng còn thấp lắm" if night else "Mặt trời còn lâu mới lặn" }}. Chơi vui nhé!{% else %}{{ "Trăng lên quá nửa đường rồi đó" if night else "Mặt trời đi quá nửa đường rồi đó" }}.{% endif %}</p>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{# Dải cảnh cho các trang con của trẻ: cú đọc tiêu đề #}
+{% macro band(title, mood="calm", gate=false) %}
+<div class="sky band {{ sky() }}" style="--p:.5">
+  {{ landscape() }}
+  <div class="perch">{{ owl(mood) }}{% if gate %}<svg class="barrier" viewBox="80 40 100 68" aria-hidden="true">{{ prop("gate") }}</svg>{% endif %}<h1 class="bubble">{{ title }}</h1></div>
+</div>
+{% endmacro %}
+
+{% macro prop(kind) %}
+  {% if kind == "gate" %}
+  <path fill="#7A5B45" d="M88 48h9v56h-9zM159 48h9v56h-9z"/><rect x="82" y="56" width="92" height="17" rx="4" fill="#fff"/>
+  <path fill="#D9534A" d="M86 56h14l-9 17h-9V60a4 4 0 0 1 4-4zM115 56h15l-9 17h-15zM145 56h15l-9 17h-15zM174 58v13l-1 2h-7z"/>
+  {% elif kind == "paper" %}
+  <path fill="#fff" stroke="#AEBBE0" stroke-width="2" d="M94 22h64v80H94z"/><path fill="#FFC94A" d="M94 22h64v14H94z"/>
+  <path d="M104 50h44M104 62h44M104 74h30M104 86h38" stroke="#AEBBE0" stroke-width="4" stroke-linecap="round"/>
+  {% elif kind == "laptop" %}
+  <rect x="92" y="42" width="70" height="48" rx="5" fill="#313A80"/><rect x="98" y="48" width="58" height="36" rx="2" fill="#A9D6F5"/>
+  <path fill="#6DB27F" d="M98 76q16-12 30-4t28-2v14H98z"/><circle cx="142" cy="59" r="6" fill="#FFC94A"/><path fill="#8D97C9" d="M82 90h90l-6 10H88z"/>
+  {% else %}
+  <rect x="88" y="46" width="78" height="54" rx="5" fill="#fff" stroke="#AEBBE0" stroke-width="2"/>
+  <path d="M90 50l37 29 37-29" fill="none" stroke="#AEBBE0" stroke-width="3" stroke-linejoin="round"/>
+  <path fill="#E5655B" d="M127 88c-13-8-14-17-8-20 4-1 7 1 8 4 1-3 4-5 8-4 6 3 5 12-8 20z"/>
+  {% endif %}
+{% endmacro %}
+
+{% macro picture(kind, mood="happy") %}
+<div class="picture">{{ owl(mood) }}<svg class="barrier" viewBox="78 16 100 92" aria-hidden="true">{{ prop(kind) }}</svg></div>
+{% endmacro %}
+
+{# Hình màu cho lựa chọn và gợi ý #}
+{% macro art(kind) %}
+<svg class="art" viewBox="0 0 80 80" aria-hidden="true">
+{% if kind == "book" %}<circle cx="40" cy="40" r="38" fill="#CDEBD8"/><path fill="#23805B" d="M12 24h56v36H12z"/><path fill="#fff" d="M16 20q14-4 24 4v34q-10-8-24-4zM64 20q-14-4-24 4v34q10-8 24-4z"/><path d="M22 30q8-1 12 2M22 38q8-1 12 2M58 30q-8-1-12 2M58 38q-8-1-12 2" stroke="#9CCFB4" stroke-width="3" fill="none" stroke-linecap="round"/>
+{% elif kind == "tv" %}<circle cx="40" cy="40" r="38" fill="#FFDCCB"/><path d="M30 12l10 10 10-10" stroke="#7A4A2B" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="13" y="22" width="54" height="38" rx="7" fill="#C4482F"/><rect x="18" y="27" width="44" height="28" rx="3" fill="#FFF3E0"/><path fill="#F39A2D" d="M34 33v16l14-8z"/><path fill="#7A4A2B" d="M24 60h6v6h-6zM50 60h6v6h-6z"/>
+{% elif kind == "chat" %}<circle cx="40" cy="40" r="38" fill="#D3E6FA"/><path fill="#2673B8" d="M14 20h40a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H32L20 58V48h-6a5 5 0 0 1-5-5V25a5 5 0 0 1 5-5z"/><path fill="#FFC83D" d="M40 38h26a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-4v8l-9-8H40a4 4 0 0 1-4-4V42a4 4 0 0 1 4-4z"/><g fill="#fff"><circle cx="22" cy="33" r="3"/><circle cx="32" cy="33" r="3"/></g>
+{% elif kind == "ball" %}<circle cx="40" cy="40" r="38" fill="#CBE9FB"/><path fill="#7DBD8B" d="M5 54q35-14 70 0a38 38 0 0 1-70 0z"/><circle cx="40" cy="42" r="19" fill="#fff"/><path fill="#E5533D" d="M40 23a19 19 0 0 1 16 9q-9 5-16 4-7 1-16-4a19 19 0 0 1 16-9zM22 48q9-1 14 4 2 5 0 9a19 19 0 0 1-14-13zM58 48q-9-1-14 4-2 5 0 9a19 19 0 0 0 14-13z"/>
+{% elif kind == "brush" %}<circle cx="40" cy="40" r="38" fill="#E6DBFA"/><path fill="#fff" d="M16 20h40v42H16z"/><circle cx="28" cy="32" r="5" fill="#FFC83D"/><path fill="#7DBD8B" d="M16 54q12-16 22-4t18-4v16H16z"/><path fill="#7A4FC0" d="M66 14l6 5-20 27-7-5z"/><path fill="#E5533D" d="M45 41l7 5q-4 9-14 9 5-5 7-14z"/>
+{% elif kind == "bag" %}<circle cx="40" cy="40" r="38" fill="#FFE7B0"/><path d="M31 20q0-8 9-8t9 8" fill="none" stroke="#1F5C94" stroke-width="4"/><rect x="18" y="19" width="44" height="46" rx="12" fill="#2673B8"/><rect x="24" y="42" width="32" height="18" rx="4" fill="#5BA3DD"/><path fill="#FFC83D" d="M36 40h8v8h-8z"/><path d="M26 32h28" stroke="#1F5C94" stroke-width="3"/>
+{% else %}<circle cx="40" cy="40" r="38" fill="#5A68BD"/><path fill="#FFF0B8" d="M56 12a12 12 0 1 0 8 18 10 10 0 0 1-8-18z"/><path fill="#A86A3D" d="M10 34h6v30h-6zM64 46h6v18h-6zM10 54h60v6H10z"/><path fill="#fff" d="M16 44h16v8H16z"/><path fill="#7D86E8" d="M28 42h30q8 0 8 12H22q0-12 6-12z"/>
+{% endif %}
+</svg>
+{% endmacro %}
+
+{# Hình nét đơn. Ứng dụng không rõ loại hiện ô cửa sổ, trang web hiện quả địa cầu. #}
 {% macro icon(group) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if group == "education" %}<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/>
-{% elif group == "games" %}<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.500h3M16 11.500h.01M18.500 13.500h.01"/>
+{% elif group == "games" %}<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.500 12.500h3M16 11.500h.01M18.500 13.500h.01"/>
 {% elif group == "entertainment" %}<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M10 8.500v5l4.500-2.500zM8 21h8"/>
 {% elif group == "social" %}<path d="M4 5h16v11H9l-5 4z"/>
+{% elif group == "code" %}<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/>
+{% elif group == "doc" %}<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>
+{% elif group == "paint" %}<path d="M14 4l6 6-8 7-5-5zM7 12c-4 1-2 5-5 7 4 2 9 1 10-2"/>
 {% elif group == "app" %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.500h.01M10 6.500h.01"/>
-{% elif group == "today" %}<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2.500M9 2h6"/>
+{% elif group == "today" %}<circle cx="12" cy="12" r="4.500"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/>
 {% elif group == "privacy" %}<path d="M12 3l8 3v6c0 4.500-3.500 8-8 9-4.500-1-8-4.500-8-9V6z"/><path d="M9 12l2 2 4-4"/>
-{% elif group == "log" %}<path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>
+{% elif group in ("log", "audit") %}<path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>
+{% elif group == "overview" %}<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>
+{% elif group == "rules" %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.500l2 2 4-4"/>
+{% elif group == "requests" %}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/>
+{% elif group == "devices" %}<rect x="5" y="5" width="14" height="10" rx="1.500"/><path d="M2 19h20"/>
+{% elif group == "inappropriate" %}<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>
 {% elif group == "yes" %}<circle cx="12" cy="12" r="9"/><path d="M8 12.500l2.500 2.500L16 9.500"/>
 {% elif group == "no" %}<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>
+{% elif group == "keys" %}<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>
+{% elif group == "camera" %}<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>
+{% elif group == "eye" %}<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+{% elif group == "clock" %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
 {% elif group == "phone" %}<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>
 {% else %}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>
 {% endif %}
 </svg>
 {% endmacro %}
+
+{% macro tile(kind) %}<span class="tile t-{{ kind }}">{{ icon(kind) }}</span>{% endmacro %}
 
 {% macro help() %}
 <p class="help">{{ icon("phone") }}<span>Cần người lớn giúp? Gọi <a href="tel:111">111</a>, miễn phí. Số này không bao giờ bị chặn.</span></p>

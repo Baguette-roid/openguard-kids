@@ -9,13 +9,16 @@
   ghi sự kiện `tray_missing` rồi tự dừng; tray thoát.
 """
 import ctypes
+import math
 import queue
 import sys
 import webbrowser
+from datetime import datetime
 from functools import partial
 
 from ogk_agent import localapi
 from ogk_agent.config import LOCAL_API_PORT, LOCAL_TOKEN_FILE
+from shared.constants import DAY_HOURS
 
 WARN_AT = (10, 5, 1)
 LOCK_DELAY_MS = 8000  # cho trẻ đọc lý do trước khi khóa
@@ -61,14 +64,26 @@ def session_locked() -> bool:
     return not ok
 
 
-def draw_icon():
+def is_night() -> bool:
+    return datetime.now().hour not in DAY_HOURS
+
+
+def draw_icon(night: bool):
+    """Mặt trời ban ngày, mặt trăng buổi tối, giống đồng hồ bầu trời trên trang web."""
     from PIL import Image, ImageDraw
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    img = Image.new("RGBA", (256, 256), (0, 0, 0, 0))  # vẽ to rồi thu nhỏ cho mịn cạnh
     d = ImageDraw.Draw(img)
-    d.ellipse((2, 2, 62, 62), fill=(91, 58, 160), outline=(255, 255, 255), width=3)
-    d.line((32, 32, 32, 14), fill="white", width=5)
-    d.line((32, 32, 46, 38), fill="white", width=5)
-    return img
+    if night:
+        d.ellipse((4, 4, 252, 252), fill=(27, 33, 80), outline=(255, 255, 255), width=8)
+        d.ellipse((56, 52, 204, 200), fill=(255, 240, 184))
+        d.ellipse((104, 32, 236, 164), fill=(27, 33, 80))
+    else:
+        d.ellipse((4, 4, 252, 252), fill=(109, 187, 240), outline=(255, 255, 255), width=8)
+        for i in range(8):
+            a = math.radians(i * 45)
+            d.line([(128 + r * math.cos(a), 128 + r * math.sin(a)) for r in (74, 100)], fill=(255, 194, 61), width=16)
+        d.ellipse((72, 72, 184, 184), fill=(255, 194, 61))
+    return img.resize((64, 64), Image.LANCZOS)
 
 
 def main() -> int:
@@ -76,6 +91,7 @@ def main() -> int:
     from tkinter import messagebox, simpledialog
 
     import pystray
+    from PIL import ImageTk
 
     root = tk.Tk()
     root.withdraw()
@@ -95,9 +111,9 @@ def main() -> int:
             raise
 
     actions: queue.SimpleQueue = queue.SimpleQueue()  # menu chạy ở luồng của pystray; tkinter chỉ ở luồng chính
-    st = {"remaining": None, "lock_pending": False}
+    st = {"remaining": None, "lock_pending": False, "night": is_night()}
     item = pystray.MenuItem
-    icon = pystray.Icon("ogk", draw_icon(), "OpenGuard Kids", pystray.Menu(
+    icon = pystray.Icon("ogk", draw_icon(st["night"]), "OpenGuard Kids", pystray.Menu(
         item(lambda _i: fmt_remaining(st["remaining"]), None, enabled=False),
         item("Xin thêm giờ", lambda: actions.put("more_time")),
         item("Em nghĩ trang này bị chặn nhầm", lambda: actions.put("unblock")),
@@ -114,14 +130,18 @@ def main() -> int:
         except Exception:
             pass
         return 1
-    icon.notify("OpenGuard Kids đang bật. Bấm vào biểu tượng đồng hồ để xem còn bao nhiêu giờ.", "OpenGuard Kids")
+    icon.notify("OpenGuard Kids đang bật. Bấm vào biểu tượng mặt trời hoặc mặt trăng để xem còn bao nhiêu giờ.", "OpenGuard Kids")
 
     def show_reason(title: str, text: str) -> None:
         w = tk.Toplevel(root)
         w.title(title)
         w.attributes("-topmost", True)
-        tk.Label(w, text=text, font=("Segoe UI", 16), wraplength=520, justify="left", padx=24, pady=24).pack()
-        tk.Button(w, text="Em đã hiểu", font=("Segoe UI", 14), command=w.destroy).pack(pady=(0, 20))
+        w.configure(bg="white")
+        w.image = ImageTk.PhotoImage(draw_icon(st["night"]))  # giữ tham chiếu, nếu không tkinter xóa ảnh
+        tk.Label(w, image=w.image, text=text, compound="left", font=("Segoe UI", 13), wraplength=460, justify="left",
+                 bg="white", fg="#1B2150", padx=24, pady=24).pack()
+        tk.Button(w, text="Em đã hiểu", font=("Segoe UI", 12), bg="#2B3585", fg="white", relief="flat", padx=16, pady=6,
+                  command=w.destroy).pack(pady=(0, 20))
         w.after(LOCK_DELAY_MS + 2000, w.destroy)
 
     def lock_now() -> None:
@@ -166,6 +186,9 @@ def main() -> int:
                 root.after(LOCK_DELAY_MS, lock_now)
         else:
             st["remaining"] = None
+        if st["night"] != is_night():
+            st["night"] = not st["night"]
+            icon.icon = draw_icon(st["night"])
         icon.title = ("OpenGuard Kids - " + fmt_remaining(st["remaining"]))[:127]
         icon.update_menu()
         while not actions.empty():

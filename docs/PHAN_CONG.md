@@ -4,35 +4,45 @@
 
 | Người | Phụ trách chính | Thư mục |
 | --- | --- | --- |
-| **An** (trưởng nhóm, tích hợp) | Server FastAPI, xác thực/phân quyền/audit, ký chính sách, WebSocket, Dashboard phụ huynh + màn hình minh bạch cho trẻ, PRIVACY.md, THREATMODEL.md | `server/`, `dashboard/`, `docs/` |
-| **Phạm Viết Huy** | Agent lõi: Windows Service, đếm giờ, lịch tuần, chống chỉnh đồng hồ, kiểm soát ứng dụng (SHA-256), cache + hàng đợi sự kiện offline, đồng bộ heartbeat, Tray UI | `agent/ogk_agent/` (trừ DNS) |
-| **Huy** | DNS proxy 127.0.0.1:53, danh mục tên miền (≥200 mục), SafeSearch, đối phó DoH, đo hiệu năng, Báo cáo kỹ thuật mạng M1–M6, bộ kiểm thử mạng | `agent/ogk_agent/dns_*.py`, `data/`, `tests/`, `docs/BaoCaoKyThuatMang` |
+| **An** (trưởng nhóm) | Máy chủ và giao diện: FastAPI, đăng nhập, phân quyền, ký luật, WebSocket, trang phụ huynh và trang của trẻ; PRIVACY, THREATMODEL | `server/`, `dashboard/` |
+| **Huy** (Phạm Viết Huy) | Phần mềm trên máy trẻ: dịch vụ Windows, đếm giờ, chặn ứng dụng, bộ lọc DNS, đồng bộ, khay hệ thống | `agent/`, `data/` |
+| **Duy** | Kiểm thử thực tế, đo đạc và báo cáo: thử vượt rào, đo hiệu năng, thử mất mạng, cài trên máy sạch; báo cáo kỹ thuật, báo cáo chính, video demo | `docs/`, `demo/`, `tools/` |
 
 ## Chia theo chức năng
 
-| Mục | An | Huy (Phạm Viết Huy) | Mạng / DNS |
+| Mục | An | Huy | Duy |
 | --- | --- | --- | --- |
-| F1 Thời gian | UI cấu hình quota/lịch | Counter, lịch, cảnh báo 10/5/1 phút, chống lùi đồng hồ | — |
-| F2 Lọc | UI danh sách/danh mục | Kiểm soát app + cửa sổ lý do | DNS proxy, phân loại, SafeSearch, DoH |
-| F3 Báo cáo | Reports API, dashboard, PRIVACY.md, xóa dữ liệu 90 ngày | Sinh sự kiện đúng lược đồ | domain_query/blocked_domain |
-| F4 Điều khiển | Policy versioning + HMAC, audit, lệnh khẩn WS | Nhận lệnh, verify policy, offline mode | — |
-| F5 Bảo mật | Argon2id, session, CSRF, IDOR, TLS, AES-GCM, STRIDE | Cert pinning, ACL ProgramData | Rà soát bypass (M3) |
-| Báo cáo M1–M6 | M5, M6 (cùng Huy) | M5, M6 | M1, M2, M3, M4 |
+| F1 Thời gian | Trang đặt hạn mức, lịch | Đếm giờ, lịch, nhắc 10/5/1 phút, chống lùi đồng hồ | Thử hết giờ, đổi đồng hồ trên máy thật |
+| F2 Lọc | Trang danh sách, danh mục | Chặn ứng dụng, DNS proxy, SafeSearch, DoH | Thử chặn trên máy thật |
+| F3 Báo cáo | API báo cáo, trang báo cáo, xóa dữ liệu 90 ngày | Sinh sự kiện đúng lược đồ | Đối chiếu báo cáo với việc dùng máy thật |
+| F4 Điều khiển | Phiên bản luật, HMAC, nhật ký, lệnh khẩn | Nhận lệnh, kiểm tra luật, chạy khi mất mạng | Đo độ trễ lệnh (dưới 5 giây) |
+| F5 Bảo mật | Argon2id, phiên, CSRF, TLS, AES-GCM, STRIDE | Ghim chứng chỉ, phân quyền thư mục | Thử các cách vượt rào |
+| Báo cáo M1–M6 | Góp ý M6 | Giải thích kỹ thuật M1, M2 | Đo M3, M4, M5; hoàn thiện cả sáu mục |
 
-## Tuần
+## Việc còn lại trước khi nộp
 
-| Tuần | An | Huy (Phạm Viết Huy) | Mạng / DNS |
-| --- | --- | --- | --- |
-| 1 | Chốt `API_CONTRACT.md`, auth + enroll | Service skeleton, counter, lịch | DNS proxy cơ bản + `decide()` |
-| 2 | Policy + HMAC + audit | Appcontrol (hash), cache SQLite | Danh mục ≥200 mục, SafeSearch |
-| 3 | Heartbeat/WS lệnh khẩn, events | Sync client, offline queue, clock | DoH/canary, ghi sự kiện DNS |
-| 4 | Dashboard + reports + màn hình trẻ | Tray UI, cảnh báo/ân hạn | Đo hiệu năng M4, thử bypass M3 |
-| 5 | Bảo mật, THREATMODEL, PRIVACY | Chịu lỗi M5, tích hợp | M1, M2, wireshark, 5 kịch bản tích hợp |
-| 6 | README, video demo, BaoCao.docx | Sửa lỗi, AI_USAGE | Hoàn thiện M1–M6, tests ≥15 unit |
+| Việc | Người làm | Người hỗ trợ |
+| --- | --- | --- |
+| [ ] Cài theo README trên laptop sạch, bấm giờ (đề: dưới 15 phút) | Duy | Huy |
+| [ ] M3: thử ít nhất 7 cách vượt rào, ghi kết quả thật | Duy | Huy |
+| [ ] M4: đo hiệu năng bằng `tools/measure_m4.py` | Duy | Huy |
+| [ ] M5: thử mất mạng, tắt máy chủ, tắt agent; ghi thời gian phục hồi | Duy | An |
+| [ ] Thử trang phụ huynh trên điện thoại thật | Duy | An |
+| [ ] Sửa lỗi Duy tìm được ở máy chủ, giao diện | An | |
+| [ ] Sửa lỗi Duy tìm được ở agent, DNS | Huy | |
+| [ ] Hoàn thiện `BaoCaoKyThuatMang.pdf` | Duy | Huy |
+| [ ] `BaoCao.docx`: tổng hợp, mở đầu, kiểm thử, kết luận | Duy | |
+| [ ] `BaoCao.docx`: chương máy chủ, giao diện, bảo mật, pháp lý | An | Duy |
+| [ ] `BaoCao.docx`: chương agent, bộ lọc DNS | Huy | Duy |
+| [ ] Quay và dựng video demo | Duy | An, Huy |
+| [ ] Chụp kết quả chạy test, rà lại `AI_USAGE.md` | An | Cả nhóm |
+| [ ] Đọc hiểu mã nguồn, hỏi thử nhau trước vấn đáp | Cả nhóm | |
+
+Phần trăm đóng góp: nhóm tự chốt sau khi xong các việc trên, theo việc thực tế đã làm.
 
 ## Quy ước
 
-- Nhánh `main` bảo vệ; mỗi người một nhánh `an/…`, `duy/…`, `huy/…`, merge qua PR, người còn lại review.
+- Nhánh `main` bảo vệ; mỗi người một nhánh `an/…`, `huy/…`, `duy/…`, merge qua PR, người còn lại review.
 - Mọi sự kiện/chính sách đi qua `shared/schemas.py`; muốn đổi phải báo cả nhóm.
 - Chỉ dùng tên miền kiểm thử công khai, an toàn (xem đề: phạt 10 điểm).
 - Mỗi người tự ghi vào `AI_USAGE.md` phần mình dùng AI.

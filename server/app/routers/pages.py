@@ -11,7 +11,7 @@ from .. import labels
 from ..config import TZ
 from ..db import get_db
 from ..deps import any_session, owned_child, parent_session, web_session
-from ..models import Child, ChildRequest, Device, PairingCode, Parent, WebSession, now
+from ..models import Child, ChildRequest, CommandRow, Device, PairingCode, Parent, WebSession, now
 from ..templating import templates
 from .audit import entries
 from .auth import admin_session
@@ -38,7 +38,7 @@ def _render(request: Request, name: str, s: WebSession, child: Child, db: Sessio
     r = build_report(db, child)
     pending, done = _requests(db, child)
     kid = dict(id=child.id, name=child.name, quota_min=r["quota_today_min"], used_min=r["used_today_min"],
-               locked=r["locked"])
+               locked=r["locked"], closed=r["closed"])
     return templates.TemplateResponse(request, name, {
         "child": kid, "r": r, "L": labels, "csrf": s.csrf, "role": s.role,
         "pending": pending, "done": done, "left_min": max(0, kid["quota_min"] - kid["used_min"]),
@@ -49,7 +49,7 @@ def _parent_page(request: Request, name: str, s: WebSession, db: Session, extra=
     children = db.query(Child).filter_by(parent_id=s.parent_id).order_by(Child.id).all()
     if not children:
         return templates.TemplateResponse(request, "parent/first_child.html", {"csrf": s.csrf})
-    cid = request.query_params.get("child")
+    cid = request.path_params.get("child_id") or request.query_params.get("child")
     child = next((c for c in children if str(c.id) == cid), children[0])
     return _render(request, name, s, child, db, children=[dict(id=c.id, name=c.name) for c in children],
                    **extra(child), **ctx)
@@ -80,13 +80,20 @@ def login(request: Request, s: WebSession | None = Depends(web_session)):
 
 @router.get("/parent")
 def overview(request: Request, s=Depends(parent_session), db: Session = Depends(get_db)):
-    return _parent_page(request, "parent/overview.html", s, db, active="overview")
+    return _parent_page(request, "parent/overview.html", s, db, active="overview", extra=lambda c: {
+        "waiting": db.query(CommandRow).filter(CommandRow.delivered.is_(False), CommandRow.device_id.in_(
+            [d.id for d in c.devices if not d.revoked])).first() is not None})
+
+
+def rules_page(request: Request, s: WebSession, db: Session, draft: dict | None = None, typed={}, **ctx):
+    """draft: những gì phụ huynh vừa nhập, hiện lại khi lưu bị lỗi."""
+    return _parent_page(request, "parent/rules.html", s, db, active="rules", always_allow=ALWAYS_ALLOW_DOMAINS,
+                        extra=lambda c: {"p": draft or latest_policy(db, c).model_dump(mode="json")}, typed=typed, **ctx)
 
 
 @router.get("/parent/rules")
 def rules(request: Request, s=Depends(parent_session), db: Session = Depends(get_db)):
-    return _parent_page(request, "parent/rules.html", s, db, active="rules", always_allow=ALWAYS_ALLOW_DOMAINS,
-                        extra=lambda c: {"p": latest_policy(db, c).model_dump(mode="json")})
+    return rules_page(request, s, db)
 
 
 @router.get("/parent/requests")
@@ -103,7 +110,7 @@ def audit(request: Request, s=Depends(parent_session), db: Session = Depends(get
 def _devices(db: Session, child: Child) -> dict:
     latest = latest_policy(db, child).version
     devs = [dict(id=d.id, hostname=d.hostname, policy_version=d.policy_version, latest=latest,
-                 online=bool(d.last_seen and (now() - d.last_seen).total_seconds() < 180),
+                 online=d.online,
                  last_seen=_local(d.last_seen) if d.last_seen else "chưa liên lạc")
             for d in db.query(Device).filter_by(child_id=child.id, revoked=False).order_by(Device.id)]
     pc = (db.query(PairingCode).filter(PairingCode.child_id == child.id, PairingCode.used.is_(False),

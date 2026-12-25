@@ -18,10 +18,15 @@ MAX_PENDING = 10  # chống spam: trẻ bấm liên tục không làm ngập dan
 
 
 def create(db: Session, child_id: int, req: ChildRequestIn) -> ChildRequest:
-    if db.query(ChildRequest).filter_by(child_id=child_id, status="pending").count() >= MAX_PENDING:
+    subject, note = req.subject.strip().lower(), req.note.strip()
+    waiting = db.query(ChildRequest).filter_by(child_id=child_id, status="pending")
+    if same := waiting.filter_by(kind=req.kind.value, subject=subject).first():  # bấm lại: giữ một yêu cầu, lấy lời nhắn mới
+        same.note = note or same.note
+        db.commit()
+        return same
+    if waiting.count() >= MAX_PENDING:
         raise HTTPException(429, "Em đã gửi nhiều yêu cầu, hãy chờ bố mẹ trả lời nhé")
-    r = ChildRequest(child_id=child_id, kind=req.kind.value, subject=req.subject.strip().lower(),
-                     note=req.note.strip())
+    r = ChildRequest(child_id=child_id, kind=req.kind.value, subject=subject, note=note)
     db.add(r)
     db.commit()
     return r
@@ -55,7 +60,7 @@ def from_web(child_id: int = Form(), kind: RequestKind = Form(), subject: str = 
 
 
 @router.post("/requests/{rid}/decide")
-async def decide(rid: int, request: Request, decision: str = Form(), reply: str = Form(""),
+async def decide(rid: int, request: Request, decision: str = Form(), reply: str = Form(""), back: str = Form(""),
                  s: WebSession = Depends(parent_write), db: Session = Depends(get_db)):
     if decision not in ("grant", "deny"):
         raise HTTPException(400, "Quyết định không hợp lệ")
@@ -91,4 +96,4 @@ async def decide(rid: int, request: Request, decision: str = Form(), reply: str 
                     "app_rules": [*p.app_rules, AppRule(name=subj[:128])]}))
     audit(db, request, child.id, f"Trả lời: {KIND_NAMES[r.kind]}", r.subject, STATUS_NAMES[r.status], s=s)
     await push(db, rows)  # commit luôn cả quyết định
-    return RedirectResponse(f"/parent/requests?child={child.id}&saved=1", 303)
+    return RedirectResponse(f"/parent{'' if back == 'overview' else '/requests'}?child={child.id}&saved=1", 303)

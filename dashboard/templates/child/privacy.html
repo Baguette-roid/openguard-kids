@@ -1,8 +1,9 @@
 {% extends "child/_base.html" %}
 {% block title %}Ứng dụng này ghi nhận gì về em | OpenGuard Kids{% endblock %}
 {% block content %}
+{{ m.band("Máy ghi gì về em?", "happy") }}
+<div class="wrap">
 <section>
-  <h1>Máy ghi gì về em?</h1>
   <p>Chỉ ghi em dùng gì và dùng bao lâu. Khi máy đang ghi, em luôn thấy biểu tượng ở góc màn hình.</p>
 </section>
 
@@ -10,19 +11,19 @@
   <section class="yes">
     <h2>{{ m.icon("yes") }}Có ghi</h2>
     <ul>
-      <li>Tên ứng dụng, ví dụ Scratch</li>
-      <li>Tên trang web, ví dụ wikipedia.org</li>
-      <li>Dùng lúc nào, bao lâu</li>
-      <li>Lần bị chặn</li>
+      <li>{{ m.icon("app") }}Tên ứng dụng, ví dụ Scratch</li>
+      <li>{{ m.icon("web") }}Tên trang web, ví dụ wikipedia.org</li>
+      <li>{{ m.icon("clock") }}Dùng lúc nào, bao lâu</li>
+      <li>{{ m.icon("inappropriate") }}Lần bị chặn</li>
     </ul>
   </section>
   <section class="no">
     <h2>{{ m.icon("no") }}Không bao giờ ghi</h2>
     <ul>
-      <li>Chữ em gõ</li>
-      <li>Tin nhắn của em</li>
-      <li>Ảnh màn hình</li>
-      <li>Em xem gì trong trang web</li>
+      <li>{{ m.icon("keys") }}Chữ em gõ</li>
+      <li>{{ m.icon("social") }}Tin nhắn của em</li>
+      <li>{{ m.icon("camera") }}Ảnh màn hình</li>
+      <li>{{ m.icon("eye") }}Em xem gì trong trang web</li>
     </ul>
   </section>
 </div>
@@ -36,4 +37,6 @@
 </section>
 
 {{ m.help() }}
+</div>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

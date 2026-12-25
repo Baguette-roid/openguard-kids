@@ -5,19 +5,19 @@
   <h1>Máy của {{ child.name }}</h1>
   <ul class="items">
     {% for d in devices %}
-    <li>
+    <li class="with-tile">{{ m.tile("devices") }}<div>
       <h3>{{ d.hostname }} <span class="tag {{ 'yes' if d.online else 'no' }}">{{ "Đang kết nối" if d.online else "Mất kết nối" }}</span></h3>
       <dl>
         <dt>Liên lạc lần cuối</dt><dd>{{ d.last_seen }}</dd>
         <dt>Luật</dt><dd>{{ "Chưa nhận luật mới nhất" if d.policy_version < d.latest else "Đã có luật mới nhất" }}</dd>
       </dl>
-      <form method="post" action="/devices/{{ d.id }}/revoke" style="margin-top:.6rem">
+      <form method="post" action="/devices/{{ d.id }}/revoke" style="margin-top:.6rem" data-confirm="Gỡ {{ d.hostname }}? Máy này sẽ không nhận luật mới nữa. Muốn dùng lại phải ghép bằng mã mới.">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="quiet">Gỡ thiết bị này</button>
       </form>
-    </li>
+    </div></li>
     {% else %}
-    <li>Chưa ghép máy nào.</li>
+    <li class="empty">{{ m.picture("laptop") }}<p>Chưa ghép máy nào. Tạo mã ghép đôi ở bên dưới để bắt đầu.</p></li>
     {% endfor %}
   </ul>
 </section>

@@ -17,8 +17,9 @@
       </dl>
     </li>
     {% else %}
-    <li>Chưa có thay đổi nào.</li>
+    <li class="empty">{{ m.picture("paper") }}<p>Chưa có thay đổi nào.</p></li>
     {% endfor %}
   </ol>
 </section>
 {% endblock %}
+{% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}

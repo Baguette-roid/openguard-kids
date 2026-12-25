@@ -145,6 +145,8 @@ class Heartbeat(BaseModel):
     device_id: str
     agent_ts: int = Field(ge=0)
     used_sec: int = Field(ge=0, le=86400)
+    bonus_sec: int = Field(0, ge=0, le=86400)  # giờ phụ huynh cho thêm hôm nay
+    open_sec: int = Field(0, ge=0, le=86400)  # còn được mở ngoài lịch bao lâu
     policy_version: int = Field(ge=0)
     locked: bool = False
 

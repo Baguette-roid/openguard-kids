@@ -5,7 +5,6 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from shared.constants import SLOTS_PER_DAY
@@ -147,6 +146,9 @@ def _domains(text: str) -> list[str]:
     return sorted(set(out))
 
 
+BUDGET_GROUPS = ("games", "entertainment", "social")
+
+
 @router.post("/policy/{child_id}/form")
 async def policy_form(child_id: int, request: Request, s: WebSession = Depends(parent_write),
                       db: Session = Depends(get_db)):
@@ -157,24 +159,26 @@ async def policy_form(child_id: int, request: Request, s: WebSession = Depends(p
     slots = {tuple(map(int, v.split("-"))) for v in f.getlist("slot") if re.fullmatch(r"\d-\d{1,2}", v)}
     keep = set(f.getlist("keep_app"))
     apps = [r for r in old.app_rules if r.name in keep]
-    if new_app := f.get("new_app", "").strip().lower():
-        sha = f.get("new_sha", "").strip().lower() or None
-        if sha and not SHA_RE.match(sha):
-            raise HTTPException(400, "Mã băm SHA-256 phải gồm 64 ký tự 0-9, a-f")
-        group = f.get("new_app_group", "").strip().lower() or None
-        apps.append(AppRule(name=new_app[:128], sha256=sha, group=group))
+    schedule = [[(d, s_) in slots for s_ in range(SLOTS_PER_DAY)] for d in range(7)]
     group_budgets = dict(old.group_budgets_min)
-    for g_key in ("games", "entertainment", "social"):
-        raw_g = f.get(f"budget-{g_key}", "").strip()
-        if raw_g:
-            group_budgets[g_key] = int(raw_g)
-        elif f"budget-{g_key}" in f:
-            group_budgets.pop(g_key, None)
     try:
+        rules = list(apps)
+        if new_app := f.get("new_app", "").strip().lower():
+            sha = f.get("new_sha", "").strip().lower() or None
+            if sha and not SHA_RE.match(sha):
+                raise HTTPException(400, "Mã băm SHA-256 phải gồm 64 ký tự 0-9, a-f.")
+            group = f.get("new_app_group", "").strip().lower() or None
+            rules.append(AppRule(name=new_app[:128], sha256=sha, group=group))
+        for g_key in BUDGET_GROUPS:
+            raw_g = f.get(f"budget-{g_key}", "").strip()
+            if raw_g:
+                group_budgets[g_key] = int(raw_g)
+            elif f"budget-{g_key}" in f:
+                group_budgets.pop(g_key, None)
         new = old.model_copy(update=dict(
             quota_weekday_min=int(f.get("quota_weekday_min", old.quota_weekday_min)),
             quota_weekend_min=int(f.get("quota_weekend_min", old.quota_weekend_min)),
-            schedule=[[(d, s_) in slots for s_ in range(SLOTS_PER_DAY)] for d in range(7)],
+            schedule=schedule,
             category_actions={c: Action(f.get(f"cat-{c.value}", "allow")) for c in Category},
             safesearch="safesearch" in f,
             app_mode=Action(f.get("app_mode", old.app_mode.value)),
@@ -182,11 +186,24 @@ async def policy_form(child_id: int, request: Request, s: WebSession = Depends(p
             group_budgets_min=group_budgets,
             blocked_domains=_domains(f.get("blocked_domains", "")),
             allowed_domains=_domains(f.get("allowed_domains", "")),
-            app_rules=apps,
+            app_rules=rules,
         ))
         new = Policy.model_validate(new.model_dump())  # chạy lại validator (quota 0–1440, lịch 7×48)
-    except (ValueError, ValidationError) as e:
-        raise HTTPException(400, f"Dữ liệu không hợp lệ: {e}") from None
+    except (ValueError, HTTPException) as e:  # lỗi kiểm tra của pydantic cũng là ValueError
+        from .pages import rules_page  # pages đã import policy
+        why = e.detail if isinstance(e, HTTPException) else (
+            "Có ô chưa đúng. Hạn mức và giới hạn riêng từ 0 đến 1440 phút, giữ luật khi mất mạng từ 1 đến 30 ngày.")
+        draft = {**old.model_dump(mode="json"), **{k: f[k] for k in (
+            "quota_weekday_min", "quota_weekend_min", "offline_grace_days", "app_mode") if k in f},
+            "schedule": schedule, "safesearch": "safesearch" in f,
+            "category_actions": {c.value: f.get(f"cat-{c.value}", "allow") for c in Category},
+            "group_budgets_min": {g: f.get(f"budget-{g}", "") for g in BUDGET_GROUPS},
+            "blocked_domains": f.get("blocked_domains", "").splitlines(),
+            "allowed_domains": f.get("allowed_domains", "").splitlines(),
+            "app_rules": [r.model_dump(mode="json") for r in apps]}
+        page = rules_page(request, s, db, draft, error=f"Chưa lưu được. {why}", typed=f)
+        page.status_code = 400
+        return page
     save_policy(db, request, s, child, new)
     db.commit()
     return RedirectResponse(f"/parent/rules?child={child.id}&saved=1", 303)

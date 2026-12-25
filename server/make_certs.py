@@ -1,6 +1,10 @@
 """Tạo CA tự ký + chứng chỉ máy chủ cho phòng lab (F5: TLS 1.2+, agent ghim chứng chỉ).
 
     python server/make_certs.py [IP_LAN ...]     -> certs/ca.pem, certs/server.pem, certs/server.key
+    python server/make_certs.py --pin            chỉ in pin của chứng chỉ đang có
+    python server/make_certs.py --check IP       mã thoát 1 nếu chứng chỉ thiếu IP này hoặc sắp hết hạn
+
+Tạo lại thì giữ nguyên server.key nên pin không đổi, máy đã ghép vẫn kết nối; trình duyệt phải nhập lại ca.pem.
 
 In ra SHA-256 của khóa công khai máy chủ để agent ghim. Thư mục certs/ nằm trong .gitignore.
 """
@@ -24,7 +28,20 @@ def _name(cn: str) -> x509.Name:
                       x509.NameAttribute(NameOID.COMMON_NAME, cn)])
 
 
+def pin(cert: x509.Certificate) -> str:
+    spki = cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return base64.b64encode(hashlib.sha256(spki).digest()).decode()
+
+
 def main(ips: list[str]) -> None:
+    if ips == ["--pin"]:
+        print(pin(x509.load_pem_x509_certificate((OUT / "server.pem").read_bytes())))
+        return
+    if ips[:1] == ["--check"]:
+        cert = x509.load_pem_x509_certificate((OUT / "server.pem").read_bytes())
+        names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.IPAddress)
+        fresh = cert.not_valid_after_utc > dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=7)
+        sys.exit(0 if fresh and ipaddress.ip_address(ips[1]) in names else 1)
     OUT.mkdir(exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc)
     ca_key = ec.generate_private_key(ec.SECP256R1())
@@ -34,7 +51,9 @@ def main(ips: list[str]) -> None:
           .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
           .sign(ca_key, hashes.SHA256()))
 
-    key = ec.generate_private_key(ec.SECP256R1())
+    old = OUT / "server.key"
+    key = (serialization.load_pem_private_key(old.read_bytes(), None) if old.exists()
+           else ec.generate_private_key(ec.SECP256R1()))
     san = [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
            *(x509.IPAddress(ipaddress.ip_address(ip)) for ip in ips)]
     cert = (x509.CertificateBuilder().subject_name(_name("ogk-server")).issuer_name(ca.subject)
@@ -53,9 +72,7 @@ def main(ips: list[str]) -> None:
         os.chmod(OUT / "server.key", 0o600)
     except OSError:
         pass
-    spki = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-    pin = base64.b64encode(hashlib.sha256(spki).digest()).decode()
-    print(f"Đã tạo {OUT}\\{{ca.pem, server.pem, server.key}}\nPin SHA-256 (SPKI, base64) cho agent: {pin}")
+    print(f"Đã tạo {OUT}\\{{ca.pem, server.pem, server.key}}\nPin SHA-256 (SPKI, base64) cho agent: {pin(cert)}")
 
 
 if __name__ == "__main__":

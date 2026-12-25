@@ -3,6 +3,7 @@
 Chạy (từ thư mục gốc, sau `alembic upgrade head`):  $env:PYTHONPATH=".;server" ; python server/seed.py
 Chỉ dùng tên miền công khai, an toàn hoặc miền .example (quy định của đề).
 """
+import os
 import random
 import sys
 import time
@@ -14,7 +15,7 @@ from app.routers.enroll import issue_tokens
 from app.routers.policy import default_policy
 from app.security import hash_password, new_secret
 
-PW = "DemoPassword123"
+PW = os.getenv("OGK_SEED_PW", "DemoPassword123")  # deploy-vps.sh đặt mật khẩu ngẫu nhiên
 APPS = [("scratch.exe", 25), ("chrome.exe", 18), ("winword.exe", 9), ("mspaint.exe", 6), ("minecraft.exe", 10)]
 DOMAINS = ["khanacademy.org", "wikipedia.org", "olm.vn", "youtube.com", "vnexpress.net", "example.org"]
 BLOCKED = ["mangxahoi.example", "trochoi.example"]

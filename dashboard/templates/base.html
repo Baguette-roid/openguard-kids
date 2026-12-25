@@ -9,7 +9,7 @@
 <body class="{% block body_class %}{% endblock %}">
 {% block shell %}{% endblock %}
 <main id="main">
-  {% if saved %}<p class="notice ok" role="status">Đã lưu.</p>{% endif %}
+  {% if saved %}<p class="notice ok" role="status">{% block saved %}Đã lưu.{% endblock %}</p>{% endif %}
   {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
   {% block content %}{% endblock %}
 </main>

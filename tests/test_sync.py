@@ -243,3 +243,22 @@ def test_tray_helpers():
     assert fmt_remaining(3900) == "Còn 1 giờ 05 phút" and fmt_remaining(299) == "Còn 4 phút"
     assert fmt_remaining(None) == "Chưa kết nối dịch vụ"
     assert warn_due(301, 299) == 5 and warn_due(299, 290) is None and warn_due(None, 10) is None
+
+
+def test_added_time_reported_right_after_command(client, sync, tmp_path):
+    from app.models import Device
+    agent = Agent(sync.cache, sync)
+    agent.on_command(Command(id=901, kind=CommandKind.add_time, minutes=15))
+    assert agent.sync_soon
+    agent.do_sync()
+    with SessionLocal() as db:
+        assert db.get(Device, int(sync.device_id)).bonus_sec == 900
+
+
+def test_open_time_reported(client, sync):
+    from app.models import Device
+    agent = Agent(sync.cache, sync)
+    agent.limits.add_time(15)
+    agent.do_sync()
+    with SessionLocal() as db:
+        assert db.get(Device, int(sync.device_id)).open_sec == 900

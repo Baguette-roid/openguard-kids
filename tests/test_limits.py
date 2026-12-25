@@ -113,3 +113,30 @@ def test_group_budget_independent():
     run(lim, p, MON + timedelta(minutes=3), 60, group="edu")
     assert lim.group_used == {"games": 180, "edu": 60}
     assert lim.counter.used_sec == 240
+
+
+def test_added_time_opens_outside_schedule_for_exactly_that_long():
+    p = pol(schedule=[[False] * 48] * 7, quota_weekday_min=90)
+    lim = Limits()
+    assert run(lim, p, MON, 10)[1].lock
+    lim.add_time(15)
+    first, d, ev = run(lim, p, MON, 1200)
+    assert first == 900 and "chưa phải giờ" in d.reason
+    assert [e[2] for e in ev if e[0] == EventType.quota_warning] == [600, 300, 60]  # nhắc theo 15 phút, không theo hạn mức
+
+
+def test_added_time_across_end_of_schedule():
+    p = pol(schedule=[[s < 20 for s in range(48)]] * 7, quota_weekday_min=600)  # tới 10:00
+    lim = Limits()
+    lim.add_time(15)
+    assert run(lim, p, MON.replace(minute=50), 1800)[0] == 900  # cho thêm lúc 9:50 thì mở tới 10:05
+    lim = Limits()
+    lim.add_time(15)
+    assert run(lim, p, MON, 4000)[0] == 3600  # cho thêm lúc 9:00 thì vẫn khóa đúng 10:00
+
+
+def test_added_time_does_not_undo_parent_lock():
+    lim = Limits()
+    lim.force_lock()
+    lim.add_time(15)
+    assert run(lim, pol(schedule=[[False] * 48] * 7), MON, 10)[1].lock

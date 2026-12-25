@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}Thêm con | OpenGuard Kids{% endblock %}
 {% block body_class %}solo{% endblock %}
 {% block content %}
-<a class="brand" href="/parent">OpenGuard Kids</a>
+<a class="brand" href="/parent">{{ m.logo() }}OpenGuard Kids</a>
+{{ m.picture("laptop") }}
 <h1>Bắt đầu: thêm hồ sơ của con</h1>
 <p>Mỗi con có luật, báo cáo và máy riêng. Bạn thêm được nhiều con.</p>
 <form method="post" action="/children">

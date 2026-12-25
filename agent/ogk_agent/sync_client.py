@@ -168,8 +168,10 @@ class SyncClient:
         self.policy = sp.policy
         return True
 
-    def heartbeat(self, used_sec: int, locked: bool, now: float | None = None) -> HeartbeatReply:
+    def heartbeat(self, used_sec: int, locked: bool, now: float | None = None, bonus_sec: int = 0,
+                  open_sec: int = 0) -> HeartbeatReply:
         hb = Heartbeat(device_id=self.device_id, agent_ts=int(now or time.time()), used_sec=used_sec,
+                       bonus_sec=min(bonus_sec, 86400), open_sec=min(open_sec, 86400),
                        policy_version=self.policy.version if self.policy else -1, locked=locked)
         reply = HeartbeatReply.model_validate(self._call("POST", "/heartbeat", json=hb.model_dump()).json())
         if self.policy is None or reply.policy_version > self.policy.version:
@@ -185,12 +187,13 @@ class SyncClient:
             n += len(batch)
         return n
 
-    def sync(self, used_sec: int, locked: bool, now: float | None = None) -> tuple[HeartbeatReply | None, list[Command]]:
+    def sync(self, used_sec: int, locked: bool, now: float | None = None,
+             bonus_sec: int = 0, open_sec: int = 0) -> tuple[HeartbeatReply | None, list[Command]]:
         """Một vòng 60 giây. Mất mạng thì trả (None, []) và chạy tiếp bằng bộ đệm."""
         if not self.enrolled:
             return None, []
         try:
-            reply = self.heartbeat(used_sec, locked, now=now)
+            reply = self.heartbeat(used_sec, locked, now=now, bonus_sec=bonus_sec, open_sec=open_sec)
             self.push_events()
         except (httpx.HTTPStatusError, *NET_ERRORS):
             return None, []

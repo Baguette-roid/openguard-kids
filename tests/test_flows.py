@@ -159,3 +159,92 @@ def test_sensitive_fields_encrypted_at_rest(client, csrf):
         names = [r[0] for r in c.execute(text("SELECT name FROM children"))]
         keys = [r[0] for r in c.execute(text("SELECT policy_key FROM devices"))]
     assert "Na" not in names and "k" not in keys
+
+
+def _schedule(client, csrf, on: bool, quota=90):
+    body = {"version": 1, "child_id": "1", "quota_weekday_min": quota, "quota_weekend_min": quota, "schedule": [[on] * 48] * 7}
+    assert client.put("/policy/1", json=body, headers={"X-CSRF-Token": csrf}).status_code == 200
+
+
+def _beat(client, auth, **kw):
+    hb = dict(device_id="1", agent_ts=1, used_sec=43 * 60, policy_version=0, **kw)
+    assert client.post("/heartbeat", json=hb, headers=auth).status_code == 200
+
+
+def test_added_time_shows_up(client, csrf, auth):
+    _schedule(client, csrf, True)
+    _beat(client, auth)
+    assert "Còn 47 phút" in client.get("/child").text
+    _beat(client, auth, bonus_sec=900)
+    assert "Còn 62 phút" in client.get("/child").text
+    assert "Đã dùng 43 trên 105 phút" in client.get("/parent").text
+    r = client.get("/reports/1").json()
+    assert r["quota_today_min"] == 105 and [d["quota"] for d in r["week"]] == [90] * 6 + [105]
+
+
+def test_child_page_tells_when_closed(client, csrf, auth):
+    _schedule(client, csrf, True)
+    _beat(client, auth, locked=True)  # phụ huynh khóa
+    page = client.get("/child").text
+    assert "Máy đang khóa" in page and "Bố mẹ khóa máy rồi" in page and "Còn 47 phút" not in page
+    _schedule(client, csrf, False)
+    page = client.get("/child").text
+    assert "Máy đang nghỉ" in page and "theo lịch Mẹ đặt" in page and "Ngoài giờ dùng máy" in client.get("/parent").text
+    _beat(client, auth, locked=False)  # phụ huynh mở khóa ngoài lịch: tin trạng thái agent báo
+    assert "Còn 47 phút" in client.get("/child").text
+    _beat(client, auth, locked=True, bonus_sec=0)
+    _schedule(client, csrf, True, quota=43)
+    assert "Hết giờ rồi" in client.get("/child").text
+
+
+def test_child_page_offline_follows_schedule(client, csrf):
+    _schedule(client, csrf, False)
+    assert client.get("/reports/1").json()["closed"] == "schedule"
+    _schedule(client, csrf, True)
+    assert client.get("/reports/1").json()["closed"] == ""
+
+
+def test_overview_says_command_is_waiting(client, csrf, auth):
+    assert "Đã gửi lệnh" not in client.get("/parent").text
+    client.post("/commands/1", data={"csrf": csrf, "cmd": "add_time"})
+    assert "Đã gửi lệnh" in client.get("/parent").text
+    _beat(client, auth)
+    assert "Đã gửi lệnh" not in client.get("/parent").text
+
+
+def test_rules_error_keeps_what_was_typed(client, csrf):
+    form = {"csrf": csrf, "quota_weekday_min": "35", "quota_weekend_min": "120", "offline_grace_days": "7", "slot": ["2-20"],
+            "cat-games": "block", "blocked_domains": "mangxahoi.example\nkhong hop le!!", "allowed_domains": "", "new_app": "game.exe"}
+    r = client.post("/policy/1/form", data=form)
+    assert r.status_code == 400 and r.headers["content-type"].startswith("text/html")
+    assert "Tên miền không hợp lệ: khong hop le!!" in r.text and "khong hop le!!</textarea>" in r.text
+    assert 'value="35"' in r.text and 'value="game.exe"' in r.text and r.text.count(" checked>") >= 1
+    assert re.findall(r'value="(\d-\d+)"[^>]* checked', r.text) == ["2-20"]
+    assert 'name="cat-games" value="block" checked' in r.text
+    assert client.get("/reports/1").json()["quota_today_min"] != 35  # chưa lưu gì
+    for bad in ({"quota_weekday_min": "9999"}, {"budget-games": "abc"}, {"new_sha": "xyz"}, {"offline_grace_days": ""}):
+        r = client.post("/policy/1/form", data={**form, "blocked_domains": "", **bad})
+        assert r.status_code == 400 and "Chưa lưu được" in r.text, bad
+    # con thứ hai: trang lỗi phải là của đúng con đang sửa
+    assert "Luật cho Bin" in client.post("/policy/3/form", data=form).text
+
+
+def test_same_request_is_kept_once(client, csrf, auth):
+    send = lambda **kw: client.post("/requests", json=kw, headers=auth).json()
+    a = send(kind="unblock", subject="Trochoi.example")
+    b = send(kind="unblock", subject="trochoi.example", note="Cô giao bài")
+    assert a["id"] == b["id"] and b["note"] == "Cô giao bài"
+    assert "Đang chờ" in client.get("/blocked?subject=trochoi.example").text
+    assert send(kind="unblock", subject="khac.example")["id"] != a["id"]
+    client.post(f"/requests/{a['id']}/decide", data={"csrf": csrf, "decision": "deny"})
+    assert send(kind="unblock", subject="trochoi.example")["id"] != a["id"]  # đã trả lời thì được xin lại
+
+
+def test_open_outside_schedule_shows_real_minutes(client, csrf, auth):
+    _schedule(client, csrf, False)
+    _beat(client, auth, locked=False, bonus_sec=900, open_sec=900)
+    assert "Còn 15 phút" in client.get("/child").text and "Còn 15 phút" in client.get("/parent").text
+    _beat(client, auth, locked=True, bonus_sec=900)  # hết 15 phút
+    assert "Máy đang nghỉ" in client.get("/child").text
+    _beat(client, auth, locked=False, bonus_sec=900)  # phụ huynh mở khóa hẳn: tính theo hạn mức
+    assert "Còn 62 phút" in client.get("/child").text

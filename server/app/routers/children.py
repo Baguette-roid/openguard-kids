@@ -41,7 +41,7 @@ async def wipe(child_id: int, request: Request, confirm: bool = Form(False),
         db.query(model).filter(model.child_id == child.id).delete()
     db.query(CommandRow).filter(CommandRow.device_id.in_(device_ids)).delete()
     for d in child.devices:
-        d.used_sec, d.used_day = 0, ""
+        d.used_sec, d.bonus_sec, d.open_sec, d.used_day = 0, 0, 0, ""
     # Giữ lại đúng một dòng để chứng minh việc xóa đã xảy ra (ai, lúc nào).
     audit(db, request, child.id, "Xóa toàn bộ dữ liệu", "", "Sự kiện, yêu cầu, nhật ký", s=s)
     await push(db, queue(db, child, CommandKind.wipe))  # agent xóa bộ đệm của mình khi nhận lệnh

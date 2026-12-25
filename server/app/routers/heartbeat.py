@@ -21,6 +21,7 @@ def heartbeat(hb: Heartbeat, device: Device = Depends(current_device), db: Sessi
     device.last_seen = now()
     device.locked, device.policy_version = hb.locked, hb.policy_version
     device.used_sec, device.used_day = max(0, hb.used_sec), datetime.now(TZ).date().isoformat()
+    device.bonus_sec, device.open_sec = hb.bonus_sec, hb.open_sec
     latest = (db.query(PolicyRow.version).filter_by(child_id=device.child_id)
               .order_by(PolicyRow.version.desc()).limit(1).scalar() or 0)
     pending = db.query(CommandRow).filter_by(device_id=device.id, delivered=False).all()

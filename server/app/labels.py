@@ -1,4 +1,6 @@
 """Nhãn tiếng Việt dùng chung cho giao diện và nhật ký kiểm toán."""
+from shared.constants import DAY_HOURS
+
 DAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
 DAYS_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 
@@ -14,6 +16,21 @@ COMMAND_NAMES = {"lock": "Khóa máy ngay", "unlock": "Mở khóa", "add_time": 
 
 APP_NAMES = {"winword": "Word", "excel": "Excel", "powerpnt": "PowerPoint", "mspaint": "Paint",
              "msedge": "Edge", "explorer": "Thư mục", "notepad": "Notepad"}
+
+
+APP_ICONS = {"scratch": "code", "winword": "doc", "excel": "doc", "powerpnt": "doc", "notepad": "doc", "mspaint": "paint",
+             "minecraft": "games", "roblox": "games", "chrome": "web", "msedge": "web", "firefox": "web"}
+
+
+def app_icon(exe: str) -> str:
+    return APP_ICONS.get(exe.lower().removesuffix(".exe"), "app")
+
+
+def sky_phase(hour: int) -> str:
+    """Bầu trời theo giờ Việt Nam: bình minh, ban ngày, hoàng hôn, đêm."""
+    if hour not in DAY_HOURS:
+        return "night"
+    return "dawn" if hour < 9 else "day" if hour < 16 else "dusk"
 
 
 def app_name(exe: str) -> str:

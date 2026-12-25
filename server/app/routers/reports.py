@@ -8,6 +8,7 @@ Quy ước (ghi trong docs/API_CONTRACT.md):
 """
 import csv
 import io
+import math
 from collections import Counter
 from datetime import datetime, time, timedelta
 
@@ -19,7 +20,7 @@ from ..config import TZ
 from ..db import get_db
 from ..deps import any_session, owned_child
 from ..labels import DAYS_SHORT
-from ..models import Child, EventRow, WebSession
+from ..models import Child, EventRow, WebSession, now
 from .policy import domain_category, explain_block, latest_policy
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -71,12 +72,26 @@ def build_report(db: Session, child: Child, days: int = 7) -> dict:
                                label=ALERT_LABELS.get(key, f"Cảnh báo hệ thống: {subject}"),
                                at=datetime.fromtimestamp(ts, TZ).strftime("%d/%m %H:%M")))
 
-    def quota(d):
-        return policy.quota_weekend_min if d.weekday() >= 5 else policy.quota_weekday_min
+    devices = [d for d in child.devices if not d.revoked]
+    used_most = max((d for d in devices if d.used_day == today.isoformat()),
+                    key=lambda d: (d.used_sec, d.bonus_sec), default=None)
+    used_today = (used_most.used_sec if used_most else per_day[today]) // 60
 
-    heartbeat_sec = max((d.used_sec for d in child.devices
-                         if not d.revoked and d.used_day == today.isoformat()), default=None)
-    used_today = (heartbeat_sec if heartbeat_sec is not None else per_day[today]) // 60
+    def quota(d):
+        base = policy.quota_weekend_min if d.weekday() >= 5 else policy.quota_weekday_min
+        return base + (used_most.bonus_sec // 60 if used_most and d == today else 0)
+
+    # Máy đang nối thì tin trạng thái agent báo (phụ huynh có thể đã mở khóa ngoài lịch); mất nối thì xét theo lịch.
+    t = datetime.now(TZ)
+    in_schedule = policy.schedule[t.weekday()][t.hour * 2 + t.minute // 30]
+    online = [d for d in devices if d.online]
+    shut = any(d.locked for d in online) if online else not in_schedule
+    limit_today = quota(today)
+    if not in_schedule and not shut:  # đang mở thêm ngoài lịch: chỉ còn tới lúc hết giờ mở thêm
+        open_sec = max((d.open_sec - (now() - d.last_seen).total_seconds() for d in online if d.open_sec), default=None)
+        if open_sec is not None:
+            limit_today = min(limit_today, used_today + max(0, math.ceil(open_sec / 60)))
+    closed = "" if not shut or used_today >= quota(today) else "parent" if in_schedule else "schedule"
     week = []
     for i in range(days):
         d = start + timedelta(days=i)
@@ -87,8 +102,8 @@ def build_report(db: Session, child: Child, days: int = 7) -> dict:
         return [dict(name=k, value=v // 60 if minutes else v, group=domain_category(k) if not minutes else None)
                 for k, v in c.most_common(n)]
 
-    return dict(child_id=child.id, used_today_min=used_today, quota_today_min=quota(today),
-                locked=any(d.locked for d in child.devices if not d.revoked), week=week,
+    return dict(child_id=child.id, used_today_min=used_today, quota_today_min=limit_today,
+                locked=any(d.locked for d in devices), closed=closed, week=week,
                 apps_week=top(apps_w, True), apps_today=top(apps_t, True),
                 domains_week=top(dom_w, False), domains_today=top(dom_t, False),
                 blocked_week=blocked_week, blocks_today=blocks_today,

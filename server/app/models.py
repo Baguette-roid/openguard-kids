@@ -49,9 +49,15 @@ class Device(Base):
     last_seen: Mapped[datetime | None]
     locked: Mapped[bool] = mapped_column(default=False)
     used_sec: Mapped[int] = mapped_column(default=0)  # theo heartbeat gần nhất
+    bonus_sec: Mapped[int] = mapped_column(default=0, server_default="0")  # giờ được cho thêm, cùng ngày used_day
+    open_sec: Mapped[int] = mapped_column(default=0, server_default="0")  # còn được mở ngoài lịch, tính tại last_seen
     used_day: Mapped[str] = mapped_column(String(10), default="")  # ngày (giờ VN) của used_sec
     policy_version: Mapped[int] = mapped_column(default=0)
     child: Mapped[Child] = relationship(back_populates="devices")
+
+    @property
+    def online(self) -> bool:
+        return bool(self.last_seen and (now() - self.last_seen).total_seconds() < 180)
 
 
 class PairingCode(Base):
