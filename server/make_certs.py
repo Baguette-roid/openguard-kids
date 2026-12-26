@@ -72,7 +72,7 @@ def main(ips: list[str]) -> None:
         os.chmod(OUT / "server.key", 0o600)
     except OSError:
         pass
-    print(f"Đã tạo {OUT}\\{{ca.pem, server.pem, server.key}}\nPin SHA-256 (SPKI, base64) cho agent: {pin(cert)}")
+    print(f"Đã tạo {OUT / '{ca.pem, server.pem, server.key}'}\nPin SHA-256 (SPKI, base64) cho agent: {pin(cert)}")
 
 
 if __name__ == "__main__":

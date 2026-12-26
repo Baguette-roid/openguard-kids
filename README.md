@@ -23,6 +23,14 @@ Công cụ đồng hành quản lý thời gian dùng máy tính của trẻ em 
 powershell -ExecutionPolicy Bypass -File .\server\start.ps1
 ```
 
+## Chạy máy chủ trên macOS (Terminal, từ thư mục gốc)
+
+```bash
+bash server/start.sh        # mặc định cổng 8443; đổi cổng: bash server/start.sh 9443
+```
+
+Cần Python 3.11+ (`brew install python`). Lần đầu script tự tạo `.venv`, `certs/data.key` (`chmod 600`), chứng chỉ cho IP Wi-Fi/LAN (`en0`/`en1`), chạy migration Alembic và tạo tài khoản demo. Ghi chú: Windows Service và Tray UI chỉ chạy trên Windows; trên macOS có thể chạy server, `pytest` và `PYTHONPATH=.:agent python -m ogk_agent run`.
+
 Lần đầu, script tự tạo thư viện, khóa dữ liệu, chứng chỉ, CSDL và tài khoản demo. Sau đó nó in địa chỉ cho phụ huynh và lệnh cài cho máy trẻ. Lần sau chạy lại đúng lệnh đó.
 
 - Chạy bằng quyền Administrator ở lần đầu để mở cổng 8443 trên tường lửa (chỉ cho máy cùng mạng con). Không có quyền thì script in ra lệnh cần chạy.

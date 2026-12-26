@@ -63,6 +63,8 @@ def match_rule(name: str, exe: str | None, rules: list[AppRule]) -> AppRule | No
 
 
 def _foreground() -> tuple[int, str, str | None] | None:
+    if os.name != "nt":
+        return None
     import win32gui
     import win32process
 
