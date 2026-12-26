@@ -37,8 +37,20 @@ New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$Svc" -Name Envi
 sc.exe failure $Svc reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
 Start-Service $Svc
 
-# 4. DNS của mọi card mạng đang bật -> DNS proxy cục bộ (IPv4 và xóa DNS IPv6 để tránh vượt lọc).
-Get-NetAdapter | Where-Object Status -eq "Up" | Set-DnsClientServerAddress -ServerAddresses 127.0.0.1
+# 4. DNS của mọi card mạng đang bật -> DNS proxy cục bộ. Đặt cả IPv6, nếu không Windows hỏi DNS IPv6 của nhà mạng.
+$nics = Get-NetAdapter | Where-Object Status -eq "Up"
+$nics | Set-DnsClientServerAddress -ServerAddresses 127.0.0.1
+$nics | Set-DnsClientServerAddress -ServerAddresses ::1 -ErrorAction Continue  # card tắt IPv6 thì bỏ qua
+# Tắt DNS-over-HTTPS của trình duyệt, nếu không tên miền không đi qua agent (uninstall.ps1 gỡ lại).
+$pol = "HKLM:\SOFTWARE\Policies"
+foreach ($k in "$pol\Google\Chrome", "$pol\Microsoft\Edge", "$pol\Mozilla\Firefox\DNSOverHTTPS") {
+    if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+}
+Set-ItemProperty "$pol\Google\Chrome" -Name DnsOverHttpsMode -Value "off"
+Set-ItemProperty "$pol\Microsoft\Edge" -Name DnsOverHttpsMode -Value "off"
+Set-ItemProperty "$pol\Mozilla\Firefox\DNSOverHTTPS" -Name Enabled -Value 0 -Type DWord
+Set-ItemProperty "$pol\Mozilla\Firefox\DNSOverHTTPS" -Name Locked -Value 1 -Type DWord
+Clear-DnsClientCache
 
 # 5. Tray chạy khi bất kỳ ai đăng nhập (luôn hiện biểu tượng, NT1; không nội suy đường dẫn vào chuỗi lệnh).
 [Environment]::SetEnvironmentVariable("PYTHONPATH", "$Repo;$Agent", "Machine")
@@ -47,4 +59,4 @@ $cmd = "`"$Pyw`" -m ogk_agent tray"
 Set-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -Name OpenGuardKidsTray -Value $cmd
 Start-Process $Pyw -ArgumentList "-m", "ogk_agent", "tray"
 
-Write-Host "Đã cài OpenGuard Kids Agent. DNS gốc ($up) được dùng làm upstream."
+Write-Host "Đã cài OpenGuard Kids Agent. DNS gốc ($up) được dùng làm upstream. Hãy đóng hẳn rồi mở lại trình duyệt."
