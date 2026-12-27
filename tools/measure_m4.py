@@ -7,7 +7,7 @@ Ba lệnh con (chạy `python tools/measure_m4.py <lệnh> --help` để xem tha
   dns     Độ trễ phân giải DNS (ms) bằng dnslib, gửi thẳng tới từng --resolver.
           "Có agent" = 127.0.0.1 (DNS proxy của agent); "không agent" = upstream, vd 1.1.1.1.
   policy  Độ trễ áp chính sách (s): PUT /policy/{child_id} rồi poll trang /parent/devices
-          cho tới khi thiết bị báo policy_version mới qua heartbeat.
+          cho tới khi mọi thiết bị báo "Đã có luật mới nhất" qua heartbeat.
 
 Mọi lệnh ghi thêm (append) vào cùng một CSV: metric,label,sample,value,unit — rồi in p50/p95.
 """
@@ -110,11 +110,9 @@ def base_policy(child_id: int, path: str | None) -> dict:
             "quota_weekday_min": 600, "quota_weekend_min": 600}
 
 
-VERSION_RE = re.compile(r"Phiên bản luật</dt>\s*<dd>\s*(\d+)")
-
-
-def device_versions(html: str) -> list[int]:
-    return [int(v) for v in VERSION_RE.findall(html)]
+def all_latest(html: str) -> bool:
+    """Trang /parent/devices: có thiết bị và mọi thiết bị đều đã nhận luật mới nhất."""
+    return "Đã có luật mới nhất" in html and "Chưa nhận luật mới nhất" not in html
 
 
 def sample_policy(client, child_id: int, n: int, timeout: float, poll: float, policy: dict) -> list[dict]:
@@ -129,10 +127,8 @@ def sample_policy(client, child_id: int, n: int, timeout: float, poll: float, po
         t = time.monotonic()
         r = client.put(f"/policy/{child_id}", json=policy, headers=headers)
         r.raise_for_status()
-        want = r.json()["version"]
         while time.monotonic() - t < timeout:
-            vs = device_versions(client.get(f"/parent/devices?child={child_id}").text)
-            if vs and min(vs) >= want:
+            if all_latest(client.get(f"/parent/devices?child={child_id}").text):
                 break
             time.sleep(poll)
         rows.append(row("policy_s", f"child{child_id}", i, time.monotonic() - t, "s"))
