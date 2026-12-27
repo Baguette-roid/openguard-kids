@@ -94,6 +94,14 @@ $env:PYTHONPATH = ".;agent" ; $env:OGK_SERVER_URL = "https://127.0.0.1:8443" ; $
 .venv\Scripts\python -m ogk_agent tray      # cửa sổ 2: biểu tượng khay
 ```
 
+`run` không đổi DNS của máy, nên báo cáo chỉ có ứng dụng, không có tên miền. Muốn thử cả tên miền: chạy cửa sổ 1 bằng quyền admin, đặt DNS như dưới, tắt "Dùng DNS bảo mật" trong trình duyệt rồi mở lại trình duyệt. Thử xong chạy dòng thứ ba, nếu không máy mất mạng khi agent tắt.
+
+```
+Set-DnsClientServerAddress -InterfaceAlias "Wi-Fi" -ServerAddresses 127.0.0.1
+Set-DnsClientServerAddress -InterfaceAlias "Wi-Fi" -ServerAddresses ::1
+Set-DnsClientServerAddress -InterfaceAlias "Wi-Fi" -ResetServerAddresses
+```
+
 Chuẩn bị trên máy trẻ: chép thư mục dự án sang, cài Python từ python.org (chọn "Install for all users"), rồi mở PowerShell bằng quyền Administrator ở thư mục dự án:
 
 ```
@@ -104,12 +112,12 @@ $py = (Get-Command python).Source
 .\agent\install.ps1 -ServerUrl https://<ip>:8443 -Pin "<pin>" -Code <MÃ> -Python $py
 ```
 
-Cài thật (service `OgkAgent`, tự khởi động lại khi bị kill, DNS máy trỏ về 127.0.0.1, tray chạy khi đăng nhập):
+Cài thật (service `OgkAgent`, tự khởi động lại khi bị kill, DNS máy trỏ về 127.0.0.1 và ::1, tray chạy khi đăng nhập):
 `.\agent\install.ps1 -ServerUrl https://<ip>:8443 -Pin <pin> -Code <MÃ>`. Gỡ: `.\agent\uninstall.ps1` (hỏi email + mật khẩu của chính phụ huynh của trẻ, có ghi sự kiện lên server). Nên dùng Python cài cho mọi người dùng (không phải `.venv`) vì PythonService.exe của pywin32 cần DLL của Python.
 
 Lưu ý:
 - Tài khoản của trẻ nên là tài khoản Standard (không admin), nếu không trẻ đổi được DNS.
-- Tắt DNS-over-HTTPS trong trình duyệt bằng chính sách: Chrome/Edge `DnsOverHttpsMode = off`, Firefox `policies.json` → `DNSOverHTTPS.Enabled = false`. Chi tiết giới hạn: docstring `agent/ogk_agent/dns_proxy.py`, `docs/BaoCaoKyThuatMang.md` (M3).
+- `install.ps1` tắt DNS-over-HTTPS của Chrome, Edge, Firefox bằng chính sách; đóng hẳn rồi mở lại trình duyệt sau khi cài. Trình duyệt khác phải tự tắt. Chi tiết giới hạn: docstring `agent/ogk_agent/dns_proxy.py`, `docs/BaoCaoKyThuatMang.md` (M3).
 - Trang bị chặn chỉ hiện lý do với `http://`; trang `https://` sẽ báo lỗi kết nối của trình duyệt (không cài CA giả), sự kiện chặn vẫn được ghi.
 - Mặc định 6–11 tuổi: chặn mạng xã hội, trò chơi trực tuyến, nội dung không phù hợp; cho phép học tập, giải trí (YouTube ở chế độ hạn chế), chưa phân loại.
 

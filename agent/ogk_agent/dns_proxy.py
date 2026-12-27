@@ -1,4 +1,4 @@
-"""DNS proxy 127.0.0.1:53 (UDP + TCP) và trang giải thích khi chặn.
+"""DNS proxy 127.0.0.1:53 và [::1]:53 (UDP + TCP) và trang giải thích khi chặn.
 
 - Chuyển tiếp lên upstream, cache theo TTL; upstream lỗi -> SERVFAIL thật.
 - Chặn: trả A = block_ip (AAAA rỗng) để trình duyệt mở BlockPage, KHÔNG giả lỗi mạng.
@@ -7,16 +7,17 @@
 - Sự kiện: domain_query / blocked_domain, subject = tên miền cấp hai, 1 sự kiện/miền/loại/60 giây.
 
 Giới hạn đã biết (nêu rõ, không vá kiểu mã độc):
-- Chỉ lọc được khi máy dùng 127.0.0.1 làm DNS. Trẻ có quyền admin đổi DNS card mạng,
+- Chỉ lọc và ghi được khi máy dùng 127.0.0.1/::1 làm DNS (install.ps1 đặt; `run` thì phải tự đặt). Trẻ có quyền admin đổi DNS card mạng,
   dùng VPN, hay trình duyệt bật DoH/DoT với điểm cuối không có trong DOH_DOMAINS thì vượt được.
-  Biện pháp: tài khoản trẻ là Standard user (không đổi được DNS), chính sách trình duyệt
-  (Chrome/Edge `DnsOverHttpsMode=off`, Firefox `DNSOverHTTPS.Enabled=false` qua policies.json).
+  Biện pháp: tài khoản trẻ là Standard user (không đổi được DNS), chính sách trình duyệt do install.ps1 đặt
+  (Chrome/Edge `DnsOverHttpsMode=off`, Firefox `DNSOverHTTPS.Enabled=0`).
   Chưa chuyển hướng cổng 53 bằng WFP/tường lửa: cần driver/quy tắc hệ thống, ngoài phạm vi đồ án.
 - HTTPS: miền bị chặn trỏ về 127.0.0.1 nhưng BlockPage chỉ nghe HTTP cổng 80. Truy cập https://
   sẽ báo lỗi kết nối/chứng chỉ của trình duyệt (không có chứng chỉ hợp lệ cho miền đó — cố ý,
   không cài CA giả để nghe lén). Chỉ http:// mới được chuyển tới trang lý do; sự kiện
   blocked_domain vẫn được ghi để phụ huynh/trẻ xem lý do trên dashboard.
 """
+import logging
 import re
 import socket
 import threading
@@ -32,6 +33,7 @@ from ogk_agent.config import SERVER_URL
 from ogk_agent.dns_filter import DOH_DOMAINS, decide_for, second_level
 from shared.schemas import EventType, Policy
 
+log = logging.getLogger(__name__)
 CANARY = "use-application-dns.net"
 DEDUPE_SEC = 60
 BLOCK_TTL = 60
@@ -76,6 +78,12 @@ class DnsProxy(BaseResolver):
         self.port = udp.server.server_address[1]  # listen cổng 0 -> lấy cổng thật, TCP dùng chung
         tcp = DNSServer(self, address=self.listen[0], port=self.port, tcp=True, logger=quiet)
         self._servers = [udp, tcp]
+        if self.listen[0] == "127.0.0.1":  # card mạng có IPv6 hỏi DNS qua ::1
+            try:
+                for is_tcp in (False, True):
+                    self._servers.append(DNSServer(self, address="::1", port=self.port, tcp=is_tcp, logger=quiet))
+            except OSError as e:  # máy tắt IPv6: IPv4 vẫn đủ
+                log.warning("Không mở được DNS proxy trên ::1: %s", e)
         for s in self._servers:
             s.start_thread()
 

@@ -26,6 +26,11 @@ Stop-Service $Svc -ErrorAction SilentlyContinue
 & $Python "$Agent\ogk_agent\service.py" remove
 Remove-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -Name OpenGuardKidsTray -ErrorAction SilentlyContinue
 Get-NetAdapter | Where-Object Status -eq "Up" | Set-DnsClientServerAddress -ResetServerAddresses
+$pol = "HKLM:\SOFTWARE\Policies"
+foreach ($k in "$pol\Google\Chrome", "$pol\Microsoft\Edge") {
+    Remove-ItemProperty $k -Name DnsOverHttpsMode -ErrorAction SilentlyContinue
+}
+Remove-ItemProperty "$pol\Mozilla\Firefox\DNSOverHTTPS" -Name Enabled, Locked -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | Where-Object CommandLine -like "*ogk_agent.tray*" |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Remove-Item -Recurse -Force "$env:ProgramData\OpenGuardKids"

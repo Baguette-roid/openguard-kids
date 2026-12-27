@@ -113,6 +113,10 @@ def test_real_udp(upstream):
         assert str(DNSRecord.parse(raw).rr[0].rdata) == "192.0.2.1"
         raw = DNSRecord.question("trochoi.example").send("127.0.0.1", p.port, tcp=True, timeout=2)
         assert str(DNSRecord.parse(raw).rr[0].rdata) == "127.0.0.1"
+        if len(p._servers) == 4:  # máy có IPv6
+            for tcp in (False, True):
+                raw = DNSRecord.question("example.com").send("::1", p.port, tcp=tcp, timeout=2, ipv6=True)
+                assert str(DNSRecord.parse(raw).rr[0].rdata) == "192.0.2.1"
     finally:
         p.stop()
 
