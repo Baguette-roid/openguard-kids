@@ -10,7 +10,11 @@
 """
 import ctypes
 import math
+import os
+import plistlib
 import queue
+import re
+import subprocess
 import sys
 import webbrowser
 from datetime import datetime
@@ -38,7 +42,20 @@ def warn_due(prev: int | None, cur: int) -> int | None:
     return next((m for m in WARN_AT if cur <= m * 60 < prev and cur > 0), None)
 
 
+def _mac_cmd(args: list[str], timeout: float = 2.0) -> bytes:
+    try:
+        return subprocess.check_output(args, timeout=timeout, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return b""
+
+
 def idle_sec() -> float:
+    if sys.platform == "darwin":
+        out = _mac_cmd(["ioreg", "-c", "IOHIDSystem"]).decode("utf-8", "ignore")
+        m = re.search(r'"HIDIdleTime"\s*=\s*(\d+)', out)
+        return int(m.group(1)) / 1e9 if m else 0.0
+    if os.name != "nt":
+        return 0.0
     class LASTINPUTINFO(ctypes.Structure):
         _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
     lii = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
@@ -48,6 +65,14 @@ def idle_sec() -> float:
 
 def fg_pid() -> int:
     """pid của cửa sổ trước; service ở session 0 không tự đọc được."""
+    if sys.platform == "darwin":
+        out = _mac_cmd(["osascript", "-e", 'tell application "System Events" to get unix id of first application process whose frontmost is true'])
+        try:
+            return int(out.strip())
+        except ValueError:
+            return 0
+    if os.name != "nt":
+        return 0
     pid = ctypes.c_ulong(0)
     ctypes.windll.user32.GetWindowThreadProcessId(ctypes.windll.user32.GetForegroundWindow(), ctypes.byref(pid))
     return pid.value
@@ -55,6 +80,15 @@ def fg_pid() -> int:
 
 def session_locked() -> bool:
     """Màn hình khóa đang hiện thì không chuyển được sang desktop nhập liệu."""
+    if sys.platform == "darwin":
+        raw = _mac_cmd(["ioreg", "-n", "Root", "-d1", "-a"])
+        try:
+            data = plistlib.loads(raw) if raw else {}
+            return any(u.get("CGSSessionScreenIsLocked") for u in data.get("IOConsoleUsers", ()))
+        except Exception:
+            return False
+    if os.name != "nt":
+        return False
     u = ctypes.windll.user32
     h = u.OpenInputDesktop(0, False, 0x0100)  # DESKTOP_SWITCHDESKTOP
     if not h:
@@ -146,7 +180,12 @@ def main() -> int:
 
     def lock_now() -> None:
         st["lock_pending"] = False
-        ctypes.windll.user32.LockWorkStation()
+        if os.name == "nt":
+            ctypes.windll.user32.LockWorkStation()
+        elif sys.platform == "darwin":
+            cgs = "/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession"
+            cmd = [cgs, "-suspend"] if os.path.exists(cgs) else ["pmset", "displaysleepnow"]
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def do(action: str) -> None:
         try:

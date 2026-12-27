@@ -76,6 +76,11 @@ class Cache:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         # Dùng chung giữa các luồng (DNS, đồng bộ, đếm giờ) nên khóa bằng một Lock.
         self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        if os.name != "nt":
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
         self._lock = threading.Lock()
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.executescript(SCHEMA)
@@ -129,7 +134,14 @@ def _icacls_exe() -> str:
 
 def secure_dir(path: Path) -> None:
     """ACL: chỉ SYSTEM + Administrators toàn quyền (Users KHÔNG đọc được cache.db/token bí mật)."""
-    if os.name != "nt" or not ctypes.windll.shell32.IsUserAnAdmin():
+    if os.name != "nt":
+        try:
+            # POSIX/macOS: cho phép đi qua thư mục để đọc localapi.token (0644), không liệt kê; cache.db giữ 0600.
+            os.chmod(path, 0o711)
+        except OSError:
+            pass
+        return
+    if not ctypes.windll.shell32.IsUserAnAdmin():
         return  # không phải admin: đặt ACL có thể khóa chính người dùng hiện tại khỏi thư mục của họ
     icacls = _icacls_exe()
     # Đặt owner về Administrators trước để chống standard user giữ quyền WRITE_DAC nếu tạo thư mục trước.
@@ -144,7 +156,13 @@ def secure_dir(path: Path) -> None:
 
 def secure_token_file(path: Path) -> None:
     """Cho phép Users đọc duy nhất tệp token IPC cục bộ mà không mở quyền đọc DATA_DIR/cache.db."""
-    if os.name != "nt" or not ctypes.windll.shell32.IsUserAnAdmin():
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o644)
+        except OSError:
+            pass
+        return
+    if not ctypes.windll.shell32.IsUserAnAdmin():
         return
     try:
         subprocess.run([_icacls_exe(), str(path), "/inheritance:r",

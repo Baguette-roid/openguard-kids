@@ -64,14 +64,21 @@ def match_rule(name: str, exe: str | None, rules: list[AppRule]) -> AppRule | No
 
 def _foreground() -> tuple[int, str, str | None] | None:
     if os.name != "nt":
-        return None
-    import win32gui
-    import win32process
+        import sys
+        if sys.platform != "darwin":
+            return None
+        from ogk_agent.tray.ui import fg_pid
+        pid = fg_pid()
+        if not pid:
+            return None
+    else:
+        import win32gui
+        import win32process
 
-    hwnd = win32gui.GetForegroundWindow()
-    if not hwnd:
-        return None
-    pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+        hwnd = win32gui.GetForegroundWindow()
+        if not hwnd:
+            return None
+        pid = win32process.GetWindowThreadProcessId(hwnd)[1]
     try:
         p = psutil.Process(pid)
         return pid, p.name(), p.exe()
