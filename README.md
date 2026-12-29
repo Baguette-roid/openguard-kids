@@ -10,6 +10,16 @@ Công cụ đồng hành quản lý thời gian dùng máy tính của trẻ em 
 - `dashboard/` — template Jinja2 cho phụ huynh và màn hình trẻ
 - `tests/`, `docs/`, `data/`, `demo/`
 
+## Báo cáo và video
+
+| Nội dung | Vị trí |
+| --- | --- |
+| Báo cáo chính | `docs/BaoCao.docx` |
+| Báo cáo kỹ thuật mạng M1–M6 | `docs/BaoCaoKyThuatMang.pdf` |
+| Video demo (5:56) | https://youtu.be/p1lNREAnmxs, bản gốc `demo/video.mp4`, phụ đề `demo/video.srt` |
+| Khai báo sử dụng AI | `docs/AI_USAGE.md`, báo cáo Chương 4 |
+| Phân công | `docs/PHAN_CONG.md`, báo cáo Phụ lục A |
+
 ## Cần gì
 
 - **Máy chủ:** Windows có Python 3.11 trở lên (có thể là máy của phụ huynh).
@@ -120,5 +130,3 @@ Lưu ý:
 - `install.ps1` tắt DNS-over-HTTPS của Chrome, Edge, Firefox bằng chính sách; đóng hẳn rồi mở lại trình duyệt sau khi cài. Trình duyệt khác phải tự tắt. Chi tiết giới hạn: docstring `agent/ogk_agent/dns_proxy.py`, `docs/BaoCaoKyThuatMang.md` (M3).
 - Trang bị chặn chỉ hiện lý do với `http://`; trang `https://` sẽ báo lỗi kết nối của trình duyệt (không cài CA giả), sự kiện chặn vẫn được ghi.
 - Mặc định 6–11 tuổi: chặn mạng xã hội, trò chơi trực tuyến, nội dung không phù hợp; cho phép học tập, giải trí (YouTube ở chế độ hạn chế), chưa phân loại.
-
-Xem phân công trong `docs/PHAN_CONG.md`.

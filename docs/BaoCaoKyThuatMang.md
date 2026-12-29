@@ -1,8 +1,8 @@
 # Báo cáo kỹ thuật mạng (phụ lục M1–M6) — OpenGuard Kids
 
-Ô ghi `…` điền sau khi đo trên máy thật. Bản nộp xuất ra `docs/BaoCaoKyThuatMang.pdf`. M5 và M6 ở `docs/FAILOVER.md`.
+Mục chưa thử được ghi rõ "Chưa thử". Bản nộp xuất ra `docs/BaoCaoKyThuatMang.pdf`. M5 và M6 ở `docs/FAILOVER.md`.
 
-Môi trường thử: máy trẻ Windows … (bản …), tài khoản trẻ là Standard user; máy chủ … ; mạng … ; agent phiên bản/commit … .
+Môi trường đo M4 (27–28/12/2026): Windows 11 bản 10.0.26300, AMD Ryzen 7 7435HS, RAM 24 GB; máy chủ và agent chạy chung một máy (127.0.0.1:8443), agent chạy bằng lệnh `run`; mạng Wi-Fi, upstream 1.1.1.1; mã nguồn commit ac59505. Phép thử vượt rào (M3) lấy từ video demo, tài khoản trẻ là Standard user.
 
 ## M1. Sơ đồ luồng gói tin khi trẻ mở một trang bị chặn
 
@@ -31,11 +31,15 @@ Cách chụp Wireshark:
 3. `ipconfig /flushdns`, mở `http://<miền mô phỏng bị chặn, vd inappropriate-test.example>` và một miền được phép (`example.com`).
 4. Chụp: (a) truy vấn A + phản hồi `127.0.0.1` của miền bị chặn; (b) truy vấn được phép có phản hồi IP thật; (c) HTTP 302 từ BlockPage. Card mạng thật: lọc `dns` để thấy agent chuyển tiếp lên upstream.
 
-| Ảnh | Nội dung | Tệp |
+| Mã | Nội dung | Vị trí trong ảnh |
 | --- | --- | --- |
-| M1-a | Truy vấn + phản hồi miền bị chặn | … |
-| M1-b | Truy vấn được phép, chuyển tiếp upstream | … |
-| M1-c | HTTP 302 tới trang lý do | … |
+| M1-a | Truy vấn + phản hồi miền bị chặn | Gói 1–2 |
+| M1-b | Truy vấn được phép, chuyển tiếp upstream | Gói 13–16 |
+| M1-c | HTTP 302 tới trang lý do | Gói 6 và 8 |
+
+![Bắt gói Wireshark ngày 28/12/2026, bộ lọc dns \|\| http](img/m1-wireshark.png)
+
+Ảnh chụp ngày 28/12/2026 trên máy thử, ghép gói từ card loopback và card Wi-Fi, chỉ giữ tên miền demo. Ô dưới bên phải là nội dung gói 8: `Location: https://127.0.0.1:8443/blocked?subject=trochoi.example`.
 
 ## M2. So sánh phương án chặn
 
@@ -55,28 +59,28 @@ Thử trên tài khoản trẻ (Standard user) trừ khi ghi khác.
 
 | # | Kỹ thuật | Mô tả | Kết quả thử thực tế | Biện pháp đối phó / lý do chấp nhận | Rủi ro còn lại |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Đổi DNS thủ công (8.8.8.8) | Sửa DNS card mạng để bỏ qua 127.0.0.1 | … | Standard user không có quyền đổi DNS card mạng; chưa chuyển hướng cổng 53 (xem docstring `dns_proxy.py`) | … |
-| 2 | DNS-over-HTTPS trong trình duyệt | Bật "Secure DNS" Chrome/Edge/Firefox | … | Canary `use-application-dns.net` → NXDOMAIN (Firefox tự tắt DoH); chặn `DOH_DOMAINS`; chính sách `DnsOverHttpsMode=off` / `DNSOverHTTPS.Enabled=false` | … |
-| 3 | DNS-over-TLS (cổng 853) | Ứng dụng/OS dùng DoT tới resolver ngoài | … | Tên miền DoT phổ biến nằm trong `DOH_DOMAINS`; chặn cổng 853 bằng tường lửa Windows (người cấu hình) | … |
-| 4 | VPN / proxy công cộng | Cài app VPN hoặc đặt proxy trình duyệt | … | Cài app VPN cần admin; app VPN có thể chặn theo tên/SHA-256 (`appcontrol.py`); miền nhà cung cấp VPN chặn theo danh mục | … |
-| 5 | Truy cập trực tiếp bằng IP | Gõ `http://<IP>` bỏ qua DNS | … | Chấp nhận rủi ro: DNS proxy không thấy; cần WFP (ngoài phạm vi). HTTPS theo IP thường lỗi chứng chỉ | … |
-| 6 | Safe Mode | Khởi động Safe Mode, service không chạy | … | Vào Safe Mode/đổi cấu hình boot cần admin hoặc mật khẩu BitLocker; khóa theo giờ vẫn tính lại khi agent chạy lại | … |
-| 7 | Khởi động từ USB | Boot OS khác | … | Mật khẩu BIOS/UEFI + tắt boot USB (phụ huynh cấu hình); ngoài phạm vi phần mềm | … |
-| 8 | Tài khoản Windows khác | Đăng nhập tài khoản không gắn agent | … | Agent chạy dạng service toàn máy (LocalSystem) nên DNS proxy áp cho mọi tài khoản; phụ huynh không đưa mật khẩu tài khoản khác | … |
-| 9 | Kết thúc tiến trình | Task Manager → End task agent | … | Service chạy LocalSystem: Standard user không kill được; bị kill thì Service Recovery khởi động lại (xem `docs/FAILOVER.md`) | … |
-| 10 | Đổi tên tệp exe | `game.exe` → `notepad.exe` | … | `appcontrol.py` đối chiếu SHA-256 tệp thực thi, không chỉ tên | … |
-| 11 | Chỉnh đồng hồ hệ thống | Lùi giờ để được thêm quota/ra khỏi giờ cấm | … | Đếm bằng đồng hồ đơn điệu; `Clock.tampered()` + đối chiếu `server_ts` mỗi heartbeat (`Clock.check_server`) | … |
-| 12 | Sửa chính sách trong ProgramData | Sửa cache để gỡ luật | … | Chính sách ký HMAC, agent từ chối bản bị sửa; ACL thư mục chỉ SYSTEM/Administrators ghi (`cache.secure_dir`) | … |
-| 13 | Rút mạng để thoát khóa | Ngắt mạng lâu dài | … | Vẫn áp chính sách từ bộ đệm; sau `offline_grace_days` mới **fail-open** khóa giờ (quyết định của nhóm, xem THREATMODEL) | … |
+| 1 | Đổi DNS thủ công (8.8.8.8) | Sửa DNS card mạng để bỏ qua 127.0.0.1 | Chưa thử | Standard user không có quyền đổi DNS card mạng; chưa chuyển hướng cổng 53 (xem docstring `dns_proxy.py`) | Trẻ có quyền admin |
+| 2 | DNS-over-HTTPS trong trình duyệt | Bật "Secure DNS" Chrome/Edge/Firefox | `dns.google` trả NXDOMAIN (27/12/2026); chưa thử bật Secure DNS từng trình duyệt | Canary `use-application-dns.net` → NXDOMAIN (Firefox tự tắt DoH); chặn `DOH_DOMAINS`; chính sách `DnsOverHttpsMode=off` / `DNSOverHTTPS.Enabled=false` | DoH lạ hoặc IP cài sẵn |
+| 3 | DNS-over-TLS (cổng 853) | Ứng dụng/OS dùng DoT tới resolver ngoài | Chưa thử | Tên miền DoT phổ biến nằm trong `DOH_DOMAINS`; chặn cổng 853 bằng tường lửa Windows (người cấu hình) | Phụ thuộc cấu hình tường lửa |
+| 4 | VPN / proxy công cộng | Cài app VPN hoặc đặt proxy trình duyệt | Chưa thử | Cài app VPN cần admin; app VPN có thể chặn theo tên/SHA-256 (`appcontrol.py`); miền nhà cung cấp VPN chặn theo danh mục | VPN bản portable |
+| 5 | Truy cập trực tiếp bằng IP | Gõ `http://<IP>` bỏ qua DNS | Chưa thử | Chấp nhận rủi ro: DNS proxy không thấy; cần WFP (ngoài phạm vi). HTTPS theo IP thường lỗi chứng chỉ | Cần bộ lọc WFP |
+| 6 | Safe Mode | Khởi động Safe Mode, service không chạy | Chưa thử | Vào Safe Mode/đổi cấu hình boot cần admin hoặc mật khẩu BitLocker; khóa theo giờ vẫn tính lại khi agent chạy lại | Biết mật khẩu admin/BIOS |
+| 7 | Khởi động từ USB | Boot OS khác | Chưa thử | Mật khẩu BIOS/UEFI + tắt boot USB (phụ huynh cấu hình); ngoài phạm vi phần mềm | Ngoài phạm vi phần mềm |
+| 8 | Tài khoản Windows khác | Đăng nhập tài khoản không gắn agent | Chưa thử | Agent chạy dạng service toàn máy (LocalSystem) nên DNS proxy áp cho mọi tài khoản; phụ huynh không đưa mật khẩu tài khoản khác | Tài khoản admin khác |
+| 9 | Kết thúc tiến trình | Task Manager → End task agent | Tài khoản trẻ bị từ chối (video 4:44) | Service chạy LocalSystem: Standard user không kill được; bị kill thì Service Recovery khởi động lại (xem `docs/FAILOVER.md`) | Gián đoạn khoảng 5 giây |
+| 10 | Đổi tên tệp exe | `game.exe` → `notepad.exe` | charmap.exe đổi tên thành game.exe vẫn bị đóng (video 3:17) | `appcontrol.py` đối chiếu SHA-256 tệp thực thi, không chỉ tên | Sửa nội dung tệp |
+| 11 | Chỉnh đồng hồ hệ thống | Lùi giờ để được thêm quota/ra khỏi giờ cấm | Lùi 3 giờ: còn 119 → 118 phút, không tăng (video 4:44) | Đếm bằng đồng hồ đơn điệu; `Clock.tampered()` + đối chiếu `server_ts` mỗi heartbeat (`Clock.check_server`) | Chỉnh trước khi Agent chạy lúc ngoại tuyến |
+| 12 | Sửa chính sách trong ProgramData | Sửa cache để gỡ luật | Chưa thử | Chính sách ký HMAC, agent từ chối bản bị sửa; ACL thư mục chỉ SYSTEM/Administrators ghi (`cache.secure_dir`) | Người có quyền admin |
+| 13 | Rút mạng để thoát khóa | Ngắt mạng lâu dài | Chưa thử | Vẫn áp chính sách từ bộ đệm; sau `offline_grace_days` mới **fail-open** khóa giờ (quyết định của nhóm, xem THREATMODEL) | Có cảnh báo khi kết nối lại |
 
 ## M4. Đo hiệu năng
 
 Script: `tools/measure_m4.py` (≥ 30 mẫu mỗi phép đo, ghi nối tiếp vào một CSV `metric,label,sample,value,unit`, in p50/p95/mean/max). Phân vị theo **nearest-rank**.
 
 ```powershell
-# CPU/RAM agent: lúc rảnh và lúc cao điểm (đang duyệt web + mở nhiều app), 1 mẫu/giây
-.venv\Scripts\python tools\measure_m4.py --out m4.csv -n 60 proc --name ogk_agent --label idle
-.venv\Scripts\python tools\measure_m4.py --out m4.csv -n 60 proc --name ogk_agent --label peak
+# CPU/RAM agent: lúc rảnh và lúc cao điểm, 1 mẫu/giây
+.venv\Scripts\python tools\measure_m4.py --out m4.csv -n 60 proc --pid <pid> --label idle
+.venv\Scripts\python tools\measure_m4.py --out m4.csv -n 60 proc --pid <pid> --label peak
 # DNS p50/p95: có agent (127.0.0.1) và không agent (đi thẳng upstream)
 .venv\Scripts\python tools\measure_m4.py --out m4.csv -n 100 dns --resolver 127.0.0.1 --resolver 1.1.1.1
 # Áp chính sách dashboard -> máy trẻ (dùng trẻ thử nghiệm: script ghi đè chính sách của trẻ đó)
@@ -84,22 +88,26 @@ Script: `tools/measure_m4.py` (≥ 30 mẫu mỗi phép đo, ghi nối tiếp v�
 ```
 
 Phương pháp:
-- **CPU/RAM**: `psutil.Process.cpu_percent(interval)` (% một lõi, trung bình trong khoảng) và RSS. Tìm tiến trình theo `--pid` hoặc chuỗi trong tên/dòng lệnh.
+- **CPU/RAM**: `psutil.Process.cpu_percent(interval)` (% một lõi, trung bình trong khoảng) và RSS, đo theo `--pid` của tiến trình Python con (chạy trong venv thì `--name` có thể trúng tiến trình vỏ). Cao điểm được tạo bằng cách gửi liên tục khoảng 19 truy vấn DNS mỗi giây.
 - **DNS**: `dnslib.DNSRecord.question(q).send()` gửi thẳng tới resolver, đo bằng `perf_counter`; xoay vòng 10 miền công khai an toàn (example.com, wikipedia.org, vnexpress.net, moet.gov.vn…). Truy vấn lỗi/timeout tính bằng giá trị timeout (không loại bỏ). Sau vòng đầu, cả agent và upstream đều trả từ cache — ghi rõ khi trình bày; muốn đo chưa cache thì chạy `ipconfig /flushdns` và khởi động lại agent trước khi đo, `-n 10` × nhiều lần.
-- **Áp chính sách**: đăng nhập như phụ huynh, `PUT /policy/{child_id}` (đổi `quota_weekday_min` 1 phút mỗi mẫu), rồi poll `/parent/devices` tới khi mọi thiết bị của trẻ báo `policy_version` ≥ bản mới. Số đo bao gồm chu kỳ heartbeat (60 s) + một heartbeat nữa để agent báo bản đã tải, nên kỳ vọng ≤ ~120 s; yêu cầu F4 là ≤ 60 s **có hiệu lực** trên máy — nếu agent áp ngay khi tải, thời gian thực tế nhỏ hơn số đo một chu kỳ báo cáo. Ghi chú này phải nêu trong báo cáo.
+- **Áp chính sách**: đăng nhập như phụ huynh, `PUT /policy/{child_id}` (đổi hạn mức 1 phút mỗi mẫu, nghỉ ngẫu nhiên 0–30 s giữa các mẫu); tính từ lúc gửi tới lúc nhật ký agent ghi đã tải luật mới. Lệnh `policy` của script tính tới khi dashboard báo thiết bị đã nhận luật, nên lâu hơn tối đa một chu kỳ heartbeat (60 s).
+- **Lệnh khẩn**: gửi lệnh +15 phút qua dashboard, tính tới lúc nhật ký agent ghi đã nhận lệnh.
 
 | Phép đo | Điều kiện | n | p50 | p95 | Trung bình | Max | Ghi chú |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CPU agent (%) | Rảnh | … | … | … | … | … | |
-| CPU agent (%) | Cao điểm | … | … | … | … | … | |
-| RAM agent (MB) | Rảnh | … | … | … | … | … | |
-| RAM agent (MB) | Cao điểm | … | … | … | … | … | |
-| Độ trễ DNS (ms) | Có agent (127.0.0.1) | … | … | … | … | … | |
-| Độ trễ DNS (ms) | Không agent (upstream …) | … | … | … | … | … | |
-| Áp chính sách (s) | Dashboard → máy trẻ | … | … | … | … | … | |
-| Lệnh khẩn (s) | Khóa ngay qua WebSocket | … | … | … | … | … | đo tay bằng đồng hồ bấm giờ / video, yêu cầu ≤ 5 s |
+| CPU agent (%) | Rảnh | 60 | 1,6 | 3,1 | 1,9 | 4,7 | |
+| CPU agent (%) | Cao điểm (19 truy vấn DNS/giây) | 60 | 3,1 | 6,2 | 3,8 | 9,4 | |
+| RAM agent (MB) | Rảnh | 60 | 57,6 | 57,6 | 57,6 | 57,6 | |
+| RAM agent (MB) | Cao điểm (19 truy vấn DNS/giây) | 60 | 57,8 | 57,8 | 57,7 | 57,8 | |
+| Độ trễ DNS (ms) | Có agent (127.0.0.1) | 100 | 0,89 | 54,34 | 6,18 | 58,33 | |
+| Độ trễ DNS (ms) | Không agent (upstream 1.1.1.1) | 100 | 53,18 | 60,54 | 53,73 | 87,75 | |
+| Áp chính sách (s) | Dashboard → máy trẻ | 30 | 40,6 | 59,1 | 43,7 | 59,9 | từ lúc lưu tới lúc agent tải xong luật |
+| Lệnh khẩn (s) | Lệnh +15 phút qua WebSocket | 30 | 0,008 | 0,010 | 0,008 | 0,011 | chung một máy; lệnh khóa đi cùng kênh, chưa đo riêng |
 
-Nhận xét: …
+Nhận xét:
+- DNS qua agent có trung vị 0,89 ms vì phần lớn truy vấn lặp lại được trả từ bộ nhớ đệm; p95 54,3 ms là các truy vấn phải hỏi upstream, gần bằng khi hỏi thẳng 1.1.1.1 (53,2 ms).
+- Áp luật trung vị 40,6 s, lâu nhất 59,9 s, so với yêu cầu 60 s: đều đạt. Thời gian này phụ thuộc chu kỳ heartbeat 60 s.
+- Lệnh khẩn dưới 0,1 s vì không qua mạng thật; đo giữa hai máy sẽ cao hơn.
 
 ## M5, M6
 

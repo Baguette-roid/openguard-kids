@@ -1,6 +1,6 @@
 import csv
 
-from tools.measure_m4 import device_versions, percentile, sample_dns, sample_proc, summarize, write_csv
+from tools.measure_m4 import all_latest, percentile, sample_dns, sample_proc, summarize, write_csv
 
 
 def test_percentile_nearest_rank():
@@ -34,4 +34,6 @@ def test_proc_and_version_parse():
             return type("M", (), {"rss": 50 * 2**20})()
     rows = sample_proc(FakeProc(), 30, 0, "idle")
     assert summarize(rows)[("rss", "idle")]["p95"] == 50.0
-    assert device_versions("<dt>Phiên bản luật</dt><dd>7 (cũ hơn)</dd><dt>Phiên bản luật</dt><dd>8</dd>") == [7, 8]
+    assert all_latest("<dd>Đã có luật mới nhất</dd>")
+    assert not all_latest("<dd>Đã có luật mới nhất</dd><dd>Chưa nhận luật mới nhất</dd>")
+    assert not all_latest("")
