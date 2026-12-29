@@ -1,0 +1,267 @@
+1
+00:00:04,400 --> 00:00:10,600
+Xin chào thầy, em tên là Nguyễn Tuấn An, mã số sinh viên 25120016, đến từ lớp 25CTT1.
+
+2
+00:00:11,100 --> 00:00:14,800
+Nhóm em gồm 3 thành viên, em phụ trách máy chủ và giao diện,
+
+3
+00:00:15,000 --> 00:00:18,500
+bạn Lâm Bảo Duy phụ trách phần lọc tên miền, đo đạc và báo cáo,
+
+4
+00:00:18,700 --> 00:00:21,800
+bạn Phạm Viết Huy phụ trách phần mềm chạy trên máy của con.
+
+5
+00:00:22,300 --> 00:00:24,200
+Trẻ em dùng máy tính ngày càng nhiều,
+
+6
+00:00:24,300 --> 00:00:27,800
+nhưng bố mẹ khó biết con dùng bao lâu, vào những trang web nào.
+
+7
+00:00:27,900 --> 00:00:31,200
+Vì vậy, nhóm em làm OpenGuard Kids,
+
+8
+00:00:31,300 --> 00:00:34,500
+giúp bố mẹ và con cùng quản lý thời gian dùng máy.
+
+9
+00:00:34,800 --> 00:00:39,600
+Phần mềm không theo dõi lén. Con luôn thấy nó chạy và biết máy ghi lại những gì.
+
+10
+00:00:40,600 --> 00:00:44,800
+Sau đây bạn Phạm Viết Huy (bên phải) và Lâm Bảo Duy sẽ thực hiện phần demo.
+
+11
+00:00:45,300 --> 00:00:48,100
+Máy này là máy của mẹ, còn đây là máy của Na.
+
+12
+00:00:48,900 --> 00:00:50,500
+Đầu tiên là ghép máy.
+
+13
+00:00:50,600 --> 00:00:56,200
+Mẹ phải đồng ý trước rồi mới nhận được mã 8 ký tự, chỉ dùng trong 10 phút.
+
+14
+00:00:59,200 --> 00:01:01,500
+Trên máy của con, em nhập mã này khi cài.
+
+15
+00:01:05,800 --> 00:01:10,500
+Phần mềm chạy như một dịch vụ Windows có tên rõ ràng, không ẩn đi đâu cả.
+
+16
+00:01:17,900 --> 00:01:19,900
+Đây là trang của mẹ.
+
+17
+00:01:19,900 --> 00:01:25,400
+Khi bấm vào phần Tổng quan, mình thấy được số phút còn lại của Na ngày hôm nay.
+
+18
+00:01:26,200 --> 00:01:33,400
+Cùng với đó, chúng ta có cả Bin và các con khác, nếu cha mẹ có nhiều con.
+
+19
+00:01:34,300 --> 00:01:40,800
+Quay lại, chúng ta thấy được 7 ngày gần đây, hạn mức dùng của Na là như thế nào.
+
+20
+00:01:41,300 --> 00:01:46,300
+Cũng như 10 ứng dụng và 10 tên miền dùng nhiều nhất.
+
+21
+00:01:47,300 --> 00:01:52,300
+Đồng thời cũng có thể vào phần tải báo cáo tuần để kiểm tra thêm.
+
+22
+00:01:57,500 --> 00:02:01,800
+Tiếp theo, mẹ sẽ đặt hạn mức cho ngày thường và cuối tuần,
+
+23
+00:02:01,800 --> 00:02:05,000
+rồi kéo chuột để chọn khung giờ, mỗi ô 30 phút.
+
+24
+00:02:05,400 --> 00:02:10,400
+Trang web chia thành 6 nhóm. Mạng xã hội, trò chơi và nội dung không phù hợp bị chặn sẵn.
+
+25
+00:02:10,500 --> 00:02:13,400
+Trang trường học và tổng đài 111 thì luôn mở.
+
+26
+00:02:13,600 --> 00:02:16,200
+Luật mới tới máy con trong vòng 60 giây.
+
+27
+00:02:17,867 --> 00:02:21,467
+Đây là máy của Na, dùng tài khoản không có quyền quản trị.
+
+28
+00:02:21,667 --> 00:02:25,667
+Biểu tượng này luôn hiện, cho biết máy còn bao nhiêu phút.
+
+29
+00:02:27,567 --> 00:02:31,667
+Con xem được máy ghi gì và không bao giờ ghi gì.
+
+30
+00:02:31,767 --> 00:02:34,867
+Mẹ vừa đổi luật nào, con cũng thấy.
+
+31
+00:02:37,067 --> 00:02:39,567
+Na thử mở một trang trò chơi bị mẹ chặn.
+
+32
+00:02:39,667 --> 00:02:43,067
+Màn hình hiện rõ lý do và ai là người đặt luật.
+
+33
+00:02:44,067 --> 00:02:48,667
+Nếu thấy bị chặn nhầm, Na có thể báo bố mẹ ngay từ biểu tượng trên khay.
+
+34
+00:02:52,667 --> 00:02:55,067
+Những trang khác vẫn vào được bình thường.
+
+35
+00:02:57,167 --> 00:03:02,867
+Việc lọc bằng DNS ngay trên máy con, nên tên miền con của trang bị chặn cũng không vào được.
+
+36
+00:03:04,967 --> 00:03:08,767
+Riêng Google không bị chặn, chỉ được chuyển sang bản tìm kiếm an toàn.
+
+37
+00:03:09,967 --> 00:03:17,067
+Dịch vụ DNS qua HTTPS như dns.google cũng bị chặn, để con không đi đường vòng vào trang web được.
+
+38
+00:03:17,867 --> 00:03:21,867
+Mẹ chặn Character Map, em đổi tên nó thành game.exe mà vẫn bị đóng,
+
+39
+00:03:21,967 --> 00:03:29,867
+vì phần mềm nhận ra bằng mã băm SHA-256, vẫn hoạt động và vẫn chặn được.
+
+40
+00:03:30,267 --> 00:03:34,867
+Trò chơi còn có giới hạn riêng. Hết phần này thì chỉ trò chơi bị đóng, máy vẫn dùng được.
+
+41
+00:03:36,967 --> 00:03:42,067
+Ngoài khung giờ cho phép, con được báo lý do rồi máy mới bị khóa.
+
+42
+00:03:46,867 --> 00:03:50,867
+Khi sắp hết giờ, con được nhắc trước 10 phút, 5 phút và 1 phút.
+
+43
+00:03:50,967 --> 00:03:52,467
+Đoạn này nhóm đã tua nhanh.
+
+44
+00:03:52,567 --> 00:03:55,867
+Hết giờ, con có thêm khoảng 60 giây để lưu bài.
+
+45
+00:03:56,067 --> 00:03:57,967
+Cú mèo đi ngủ và gợi ý việc khác.
+
+46
+00:03:58,067 --> 00:04:00,367
+Sau đó máy hiện lý do rồi khóa.
+
+47
+00:04:04,400 --> 00:04:07,000
+Con đang làm dở bài nên xin thêm giờ.
+
+48
+00:04:07,000 --> 00:04:09,800
+Mẹ nhận được yêu cầu, đồng ý và nhắn lại một câu.
+
+49
+00:04:09,900 --> 00:04:12,200
+Con có thêm 15 phút sau vài giây.
+
+50
+00:04:14,300 --> 00:04:16,600
+Trên điện thoại, mẹ cũng có thể trả lời được.
+
+51
+00:04:16,900 --> 00:04:21,600
+Mẹ không cần cài ứng dụng, chỉ cần mở trình duyệt, vào địa chỉ máy chủ rồi đăng nhập.
+
+52
+00:04:23,100 --> 00:04:26,100
+Mẹ nhắn con một câu rồi bấm cho thêm 15 phút.
+
+53
+00:04:30,733 --> 00:04:37,333
+Khi cần, mẹ khóa máy từ xa. Lệnh tới máy con trong vòng 5 giây, và con có 8 giây để đọc lý do.
+
+54
+00:04:39,633 --> 00:04:43,033
+Con đọc lý do trước, rồi Windows khóa.
+
+55
+00:04:45,033 --> 00:04:50,533
+Giờ em thử lách luật. Em lùi đồng hồ 3 tiếng nhưng số phút không tăng, và mẹ nhận được cảnh báo.
+
+56
+00:04:51,133 --> 00:04:54,333
+Mất mạng thì luật vẫn chạy, có mạng lại thì dữ liệu được gửi bù.
+
+57
+00:04:54,633 --> 00:04:58,433
+Tài khoản của con không tắt được phần mềm. Nếu bị tắt đột ngột,
+
+58
+00:04:58,633 --> 00:05:00,933
+Windows tự chạy lại sau khoảng 5 giây.
+
+59
+00:05:06,967 --> 00:05:11,467
+Trong mã nguồn, mỗi sự kiện chỉ có 7 trường dữ liệu và từ chối đường dẫn đầy đủ.
+
+60
+00:05:11,567 --> 00:05:14,467
+Luật được ký để phát hiện nếu bị sửa.
+
+61
+00:05:22,267 --> 00:05:27,867
+Nhóm có 155 bài kiểm thử tự động, tất cả đều qua.
+
+62
+00:05:31,900 --> 00:05:34,900
+Mọi thay đổi đều vào nhật ký, con cũng xem được.
+
+63
+00:05:35,000 --> 00:05:38,100
+Nhập sai mật khẩu 5 lần thì tài khoản tạm khóa 15 phút.
+
+64
+00:05:38,300 --> 00:05:42,200
+Dữ liệu tự xóa sau 90 ngày, hoặc mẹ xóa ngay bất cứ lúc nào.
+
+65
+00:05:42,300 --> 00:05:44,800
+Muốn gỡ phần mềm phải có mật khẩu của mẹ.
+
+66
+00:05:46,800 --> 00:05:51,300
+OpenGuard Kids không theo dõi lén, mà giúp bố mẹ và con cùng thống nhất cách sử dụng máy.
+
+67
+00:05:51,400 --> 00:05:53,700
+Nhóm em cảm ơn thầy đã theo dõi.

@@ -30,4 +30,4 @@ SVG và CSS thuần trong `_macros.html`, `style.css`; `app.js` cập nhật đ�
 - [x] Áp dụng cho trang trẻ, phụ huynh, đăng nhập, bị chặn
 - [x] Biểu tượng khay và cửa sổ lý do
 - [x] Test, ảnh chụp máy tính và điện thoại
-- [ ] Quay lại video demo
+- [x] Quay lại video demo

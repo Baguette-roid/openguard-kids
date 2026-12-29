@@ -15,7 +15,7 @@ Hằng số liên quan: `HEARTBEAT_SEC = 60`, `ACCESS_TOKEN_TTL_SEC = 900` (`sha
 
 - Như mất mạng đối với agent: heartbeat lỗi → thử lại theo chu kỳ, áp chính sách bộ đệm, sự kiện xếp hàng.
 - Lệnh khẩn (khóa/mở/+giờ) không tới được; khi server sống lại, lệnh chưa giao (`CommandRow.delivered = False`) được trả trong heartbeat kế tiếp hoặc đẩy qua WebSocket khi agent kết nối lại.
-- Access token có thể đã hết hạn (15 phút) → agent gọi `/enroll/refresh`; refresh token chỉ mất hiệu lực khi phụ huynh gỡ thiết bị.
+- Access token có thể đã hết hạn (15 phút) → agent gọi `/enroll/refresh`; refresh token mất hiệu lực khi phụ huynh gỡ thiết bị hoặc sau 30 ngày không làm mới (`REFRESH_TTL_DAYS`).
 - Dashboard không dùng được trong thời gian này; dữ liệu SQLite giữ nguyên.
 
 ### 3. Agent bị kết thúc
@@ -33,11 +33,11 @@ Cách đo: ghi giờ bắt đầu sự cố và giờ hệ thống hoạt độn
 
 | Kịch bản | Cách tạo sự cố | Hành vi mong đợi | Hành vi thực tế | Thời gian phục hồi (lần 1 / 2 / 3) | Mất/trùng sự kiện? |
 | --- | --- | --- | --- | --- | --- |
-| Mất mạng 10 phút | Tắt Wi-Fi/rút cáp | Vẫn chặn, vẫn đếm giờ; có mạng lại thì đồng bộ ≤ 1 heartbeat | … | … | … |
-| Mất mạng > `offline_grace_days` | Đặt `offline_grace_days` nhỏ trong chính sách thử | Fail-open khóa giờ, vẫn lọc DNS/app, có sự kiện | … | … | … |
-| Server dừng 10 phút | Dừng uvicorn | Như mất mạng; lệnh chờ giao khi server lên | … | … | … |
-| Agent bị kill | `taskkill /F` bằng tài khoản admin | Service Recovery khởi động lại ~5 s, quota giữ nguyên | … | … | … |
-| Kill bằng tài khoản trẻ | Task Manager → End task | Bị từ chối (Access denied) | … | — | — |
+| Mất mạng 10 phút | Tắt Wi-Fi/rút cáp | Vẫn chặn, vẫn đếm giờ; có mạng lại thì đồng bộ ≤ 1 heartbeat | Chưa thử | Chưa thử | Chưa thử |
+| Mất mạng > `offline_grace_days` | Đặt `offline_grace_days` nhỏ trong chính sách thử | Fail-open khóa giờ, vẫn lọc DNS/app, có sự kiện | Chưa thử | Chưa thử | Chưa thử |
+| Server dừng 10 phút | Dừng uvicorn | Như mất mạng; lệnh chờ giao khi server lên | Đúng như mong đợi (28/12/2026): phút thứ 5 vẫn chặn `abc.trochoi.example`, vẫn đếm thêm 592 s; lệnh +15 phút xếp sẵn trong CSDL được giao khi server lên | 4,0 s / chưa đo / chưa đo | Không mất, không trùng (18/18) |
+| Agent bị kill | `taskkill /F` bằng tài khoản admin | Service Recovery khởi động lại ~5 s, quota giữ nguyên | Sau `Stop-Process`, dịch vụ OgkAgent trở lại Running (video 4:44); chưa đo thời gian và quota | Chưa thử | Chưa thử |
+| Kill bằng tài khoản trẻ | Task Manager → End task | Bị từ chối (Access denied) | Bị từ chối (video 4:44) | — | — |
 
 ## M6. Đồng bộ thời gian
 
@@ -51,6 +51,6 @@ Cách đo: ghi giờ bắt đầu sự cố và giờ hệ thống hoạt độn
 
 | Thử nghiệm | Hành vi mong đợi | Thực tế | Thời gian phát hiện |
 | --- | --- | --- | --- |
-| Lùi đồng hồ 3 giờ khi đang dùng | Quota không tăng, có sự kiện | … | … |
-| Tiến đồng hồ sang ngày mai | Không được quota ngày mới; lệch server bị phát hiện | … | … |
-| Chỉnh giờ khi mất mạng rồi bật mạng | Phát hiện ở heartbeat kế tiếp (≤ 60 s) | … | … |
+| Lùi đồng hồ 3 giờ khi đang dùng | Quota không tăng, có sự kiện | Còn 119 → 118 phút, không tăng (27/12/2026); cảnh báo thấy ở lần quay khác | Chưa đo |
+| Tiến đồng hồ sang ngày mai | Không được quota ngày mới; lệch server bị phát hiện | Đúng như mong đợi (28/12/2026): `used_day` giữ ngày 28, số giờ đã dùng không bị đặt lại. Máy chủ chạy cùng máy nhưng dùng đồng hồ đơn điệu để giữ giờ đúng | Khoảng 1 s; máy chủ nhận cảnh báo sau 40 s (heartbeat kế tiếp) |
+| Chỉnh giờ khi mất mạng rồi bật mạng | Phát hiện ở heartbeat kế tiếp (≤ 60 s) | Chưa thử | Chưa thử |
