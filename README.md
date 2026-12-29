@@ -17,7 +17,7 @@ Công cụ đồng hành quản lý thời gian dùng máy tính của trẻ em 
 | Báo cáo chính | `docs/BaoCao.docx` |
 | Báo cáo kỹ thuật mạng M1–M6 | `docs/BaoCaoKyThuatMang.pdf` |
 | Video demo (5:56) | https://youtu.be/p1lNREAnmxs, bản gốc `demo/video.mp4`, phụ đề `demo/video.srt` |
-| Khai báo sử dụng AI | `docs/AI_USAGE.md`, báo cáo Chương 4 |
+| Khai báo sử dụng AI | `docs/AI_USAGE.docx` (bản rút gọn `docs/AI_USAGE.md`), báo cáo Chương 4 |
 | Phân công | `docs/PHAN_CONG.md`, báo cáo Phụ lục A |
 
 ## Cần gì

@@ -1,6 +1,6 @@
 # Khai báo sử dụng AI
 
-An dùng Claude Code; Huy và Duy dùng Antigravity (chạy model Gemini) và Claude. AI hỗ trợ viết mã nguồn cài đặt; nhóm chọn thiết kế và tích hợp. Bản trong báo cáo: `docs/BaoCao.docx`, Chương 4.
+An dùng Claude Code; Huy và Duy dùng Antigravity (chạy model Gemini) và Claude. AI hỗ trợ viết mã nguồn cài đặt; nhóm chọn thiết kế và tích hợp. Bản đầy đủ: `docs/AI_USAGE.docx`, trùng với Chương 4 của `docs/BaoCao.docx`.
 
 | Phần | Công cụ | Phụ trách | Đã kiểm chứng |
 | --- | --- | --- | --- |
@@ -12,5 +12,4 @@ An dùng Claude Code; Huy và Duy dùng Antigravity (chạy model Gemini) và Cl
 | Chạy máy chủ: `start.ps1`, chứng chỉ, `deploy-vps.sh` | Claude Code | Nhóm | `test_make_certs.py`; chạy trên bản sao sạch và Ubuntu 24.04 trong Docker |
 | Rà soát lỗ hổng bảo mật, viết kiểm thử tự động | Antigravity (Gemini), Claude Code | Nhóm | Đọc lại từng bản vá, chạy bộ pytest |
 | Vẽ 8 sơ đồ kỹ thuật, biên tập | Antigravity (Gemini) | Nhóm | Đọc duyệt, đối chiếu số liệu với mã nguồn |
-| Viết kịch bản quay; dựng `demo/video.mp4` từ clip nhóm tự quay: chọn đoạn, cắt ghép, tua nhanh, chú thích, phụ đề | Claude Code | Nhóm | Giọng do nhóm tự thu; hình do nhóm tự quay, riêng 4 cảnh màn hình (trang lý do chặn web và YouTube, `nslookup`, `game.exe`, lùi đồng hồ) do Claude Code tự thao tác và quay trên máy An, phần mềm chạy thật; đã soát khung hình và khớp giờ phụ đề bằng nhận dạng giọng nói; nhóm cần xem lại toàn bộ trước khi nộp |
-| Rà soát và biên tập câu chữ toàn bộ `BaoCao.docx`, soạn Chương 3 Video demo và Chương 4 Khai báo sử dụng AI; đo M4, thử máy chủ dừng 10 phút (M5), thử tiến đồng hồ (M6), bắt gói Wireshark (M1), điền `BaoCaoKyThuatMang.md` và `FAILOVER.md` | Claude Code | Nhóm | Số lấy từ phép đo thật ngày 27–28/12/2026 (máy chủ và agent chung một máy); mục chưa thử ghi rõ hoặc để trống; nhóm cần đọc lại trước khi nộp |
+| Hỗ trợ video, đo đạc và biên tập báo cáo: dựng video từ clip và giọng nhóm tự thu, quay 4 cảnh màn hình; chạy phép đo M4, thử M5/M6, bắt gói M1; soạn Chương 3–4, sửa câu chữ | Claude Code | Nhóm | Phần mềm chạy thật, số liệu đo ngày 27–28/12/2026 |
